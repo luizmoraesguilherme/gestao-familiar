@@ -1,8 +1,8 @@
-import { Wrench, Wallet, CalendarHeart, ShoppingBasket, MapPin, Sparkles, Receipt, CalendarDays, Pin, ChevronRight } from 'lucide-react';
+import { Target, Wrench, Wallet, CalendarHeart, ShoppingBasket, MapPin, Sparkles, Receipt, CalendarDays, Pin, ChevronRight } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { Avatar, Barra } from '../ui.jsx';
 import { brl, brlCurto, dataBR, dias, financasDoMes, hoje, saudacao, tarefaStatus, ym } from '../util.js';
-import { prio } from '../util.js';
+import { prio, progressoObj } from '../util.js';
 
 export default function Inicio() {
   const { perfil, t, membro } = useApp();
@@ -14,10 +14,11 @@ export default function Inicio() {
   const recados = t.lembretes.filter(l => !l.feito && l.importante).slice(0, 3);
   const queremos = t.lugares.filter(l => l.status !== 'fomos');
   const orc = t.orcamentos.reduce((s, o) => s + o.limite, 0), gastoOrc = t.orcamentos.reduce((s, o) => s + (f.porCat[o.categoria] || 0), 0);
-  const metas = t.metas.length ? t.metas.reduce((s, x) => s + Math.min(1, x.atual / (x.alvo || 1)), 0) / t.metas.length * 100 : null;
+  const objs = t.metas.filter(o => !o.concluido).map(o => ({ o, ...progressoObj(o, t.etapas) }));
+  const metas = objs.length ? objs.reduce((s, x) => s + x.p, 0) / objs.length * 100 : null;
 
   const totalVenc = vencendo.reduce((s, c) => s + c.valor, 0), atrasadas = vencendo.filter(c => dias(c.vencimento) < 0).length;
-  const metaTop = [...t.metas].sort((a, b) => b.atual / (b.alvo || 1) - a.atual / (a.alvo || 1))[0];
+  const objTop = [...objs].sort((a, b) => (a.o.prazo || '9999').localeCompare(b.o.prazo || '9999'))[0];
   const recPend = t.lembretes.filter(l => !l.feito).length, recImp = t.lembretes.filter(l => !l.feito && l.importante).length, hojeEv = t.eventos.filter(e => e.data === h).length;
   const pend = t.pendencias.filter(x => !x.feito), urgentes = pend.filter(x => x.prioridade === 'urgente');
   const topPend = [...pend].sort((a, b) => prio(a.prioridade).peso - prio(b.prioridade).peso)[0];
@@ -36,7 +37,7 @@ export default function Inicio() {
     <section className="indicadores">
       <a href="#/financas" className="ind ind-fin"><span>Vencendo nos próximos 7 dias</span><b>{brl(totalVenc)}</b>
         <small>{vencendo.length ? `${vencendo.length} conta${vencendo.length > 1 ? 's' : ''}${atrasadas ? ` · ${atrasadas} atrasada${atrasadas > 1 ? 's' : ''}` : ''} · próxima: ${vencendo[0].descricao} ${dias(vencendo[0].vencimento) <= 0 ? (dias(vencendo[0].vencimento) < 0 ? '(atrasada)' : 'hoje') : 'em ' + dataBR(vencendo[0].vencimento)}` : 'Nenhuma conta vencendo. Respira!'}</small></a>
-      <a href="#/financas" className="ind"><span>Metas</span><b>{metas == null ? '—' : Math.round(metas) + '%'}</b>{metaTop ? <><Barra p={metaTop.atual / (metaTop.alvo || 1) * 100} cor="var(--fin)" /><small>{metaTop.nome}{t.metas.length > 1 ? ` e mais ${t.metas.length - 1}` : ''}</small></> : <small>Crie a primeira meta</small>}</a>
+      <a href="#/objetivos" className="ind"><span>Objetivos</span><b>{metas == null ? '—' : Math.round(metas) + '%'}</b>{objTop ? <><Barra p={objTop.p * 100} cor="var(--obj)" /><small>{objTop.prox ? `Próximo: ${objTop.prox.titulo}` : objTop.o.nome}</small></> : <small>Planejem o próximo sonho</small>}</a>
       <a href="#/agenda" className="ind"><span>Lembretes</span><b>{recPend}</b><small>{recImp ? `${recImp} importante${recImp > 1 ? 's' : ''} · ` : ''}{hojeEv} compromisso{hojeEv === 1 ? '' : 's'} hoje</small></a>
       <a href="#/compras" className="ind"><span>Faltando em casa</span><b>{naLista.length}</b><small>{naLista.length ? `ite${naLista.length > 1 ? 'ns' : 'm'} na lista` : 'Despensa cheia'}</small></a>
       <a href="#/tarefas" className="ind"><span>Pendências da casa</span><b>{pend.length}</b><small>{topPend ? `${urgentes.length ? urgentes.length + ' urgente' + (urgentes.length > 1 ? 's' : '') + ' · ' : ''}${topPend.titulo}` : 'Casa em ordem'}</small></a>
@@ -46,8 +47,9 @@ export default function Inicio() {
       <a href="#/financas" className="mod mod-fin"><Wallet size={28} /><b>Finanças</b><span>{brlCurto(f.aPagar)} a pagar</span></a>
       <a href="#/agenda" className="mod mod-age"><CalendarHeart size={28} /><b>Agenda e recados</b><span>{semana.length} esta semana</span></a>
       <a href="#/compras" className="mod mod-com"><ShoppingBasket size={28} /><b>Compras</b><span>{naLista.length} na lista</span></a>
+      <a href="#/objetivos" className="mod mod-obj"><Target size={28} /><b>Objetivos</b><span>{objs.length ? `${objs.length} em andamento` : 'Criar o primeiro'}</span></a>
       <a href="#/lugares" className="mod mod-lug"><MapPin size={28} /><b>Lugares</b><span>{queremos.length} para conhecer</span></a>
-      <a href="#/tarefas" className="mod mod-tar wide"><Wrench size={28} /><b>Casa</b><span>{pend.length ? `${pend.length} pendência${pend.length > 1 ? 's' : ''}${urgentes.length ? ` · ${urgentes.length} urgente${urgentes.length > 1 ? 's' : ''}` : ''}` : 'Nada pendente'}{tarefasAtras.length ? ` · ${tarefasAtras.length} da rotina hoje` : ''}</span></a>
+      <a href="#/tarefas" className="mod mod-tar"><Wrench size={28} /><b>Casa</b><span>{pend.length ? `${pend.length} pendência${pend.length > 1 ? 's' : ''}${urgentes.length ? ` · ${urgentes.length} urgente${urgentes.length > 1 ? 's' : ''}` : ''}` : 'Nada pendente'}{tarefasAtras.length ? ` · ${tarefasAtras.length} da rotina hoje` : ''}</span></a>
     </section>
 
     {recados.length > 0 && <><h2>Não esquecer</h2><div className="card">{recados.map(l => <a key={l.id} href="#/agenda" className="row link"><Pin size={18} color="var(--age)" /><span className="grow">{l.texto}</span><Avatar m={membro(l.user_id)} size={24} /></a>)}</div></>}

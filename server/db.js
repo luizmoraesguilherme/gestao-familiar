@@ -25,7 +25,8 @@ export const RECURSOS = {
   contas:     { descricao: 's', valor: 'n', categoria: 's', vencimento: 'd', pago: 'b', recorrente: 'b', responsavel_id: 'i' },
   lancamentos:{ tipo: 's', descricao: 's', valor: 'n', categoria: 's', data: 'd', user_id: 'i' },
   orcamentos: { categoria: 's', limite: 'n' },
-  metas:      { nome: 's', alvo: 'n', atual: 'n', prazo: 'd', cor: 's' },
+  metas:      { nome: 's', alvo: 'n', atual: 'n', prazo: 'd', cor: 's', descricao: 't', categoria: 's', concluido: 'b', concluido_em: 'd' },
+  etapas:     { meta_id: 'i', titulo: 's', feito: 'b', ordem: 'i', responsavel_id: 'i', prazo: 'd' },
   eventos:    { titulo: 's', data: 'd', hora: 's', local: 's', descricao: 't', user_id: 'i' },
   lembretes:  { texto: 't', importante: 'b', feito: 'b', user_id: 'i' },
   compras:    { nome: 's', qtd: 's', categoria: 's', feito: 'b' },
@@ -45,6 +46,7 @@ export async function migrar() {
     t.integer('household_id').unsigned().references('households.id'); t.string('cor', 16);
     t.timestamp('created_at').defaultTo(db.fn.now());
   });
+  for (const c of ['reset_codigo', 'reset_expira']) if (!(await s.hasColumn('users', c))) await s.alterTable('users', t => t.string(c, 40));
   for (const [nome, campos] of Object.entries(RECURSOS)) {
     if (await s.hasTable(nome)) {
       for (const [c, tipo] of Object.entries(campos)) if (!(await s.hasColumn(nome, c))) await s.alterTable(nome, t => coluna(t, c, tipo));
@@ -99,4 +101,39 @@ export function normalizar(recurso, linha) {
     else if (tipo === 'd') o[c] = String(o[c]).slice(0, 10);
   }
   return o;
+}
+
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+function proxMes(s) {
+  const [y, m, d] = s.split('-').map(Number), fim = new Date(y, m + 1, 0).getDate();
+  return ymd(new Date(y, m, Math.min(d, fim)));
+}
+// Contas que repetem: garante que cada série tenha a conta do mês atual e do próximo
+export async function gerarRecorrentes(hh) {
+  const lista = (await db('contas').where({ household_id: hh })).map(c => normalizar('contas', c));
+  const series = {};
+  for (const c of lista) { const k = (c.descricao || '').trim().toLowerCase(); if (!series[k] || c.vencimento > series[k].vencimento) series[k] = c; }
+  const hoje = new Date(), limite = ymd(new Date(hoje.getFullYear(), hoje.getMonth() + 2, 0));
+  let criadas = 0;
+  for (const ult of Object.values(series)) {
+    if (!ult.recorrente || !ult.vencimento) continue;
+    let v = ult.vencimento;
+    while ((v = proxMes(v)) <= limite && criadas < 200) {
+      await db('contas').insert({ household_id: hh, created_by: ult.created_by, descricao: ult.descricao, valor: ult.valor, categoria: ult.categoria,
+        responsavel_id: ult.responsavel_id, recorrente: true, pago: false, vencimento: v });
+      criadas++;
+    }
+  }
+  return criadas;
+}
+
+// Backup diário do SQLite (guarda os últimos 14 dias dentro da pasta de dados)
+export async function backup() {
+  if (usaMysql) return;
+  const pasta = path.join(DIR, 'backups'); fs.mkdirSync(pasta, { recursive: true });
+  const conn = await db.client.acquireConnection();
+  try { await conn.backup(path.join(pasta, `familia-${ymd(new Date())}.sqlite`)); } finally { await db.client.releaseConnection(conn); }
+  const arqs = fs.readdirSync(pasta).filter(f => f.endsWith('.sqlite')).sort();
+  for (const f of arqs.slice(0, Math.max(0, arqs.length - 14))) fs.unlinkSync(path.join(pasta, f));
 }

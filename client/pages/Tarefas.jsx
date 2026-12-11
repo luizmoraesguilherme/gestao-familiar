@@ -15,7 +15,7 @@ const F_PEN = [{ k: 'titulo', label: 'O que precisa fazer', req: true, ph: 'Ex.:
 export default function Casa() {
   const [aba, setAba] = useState(() => location.hash.includes('rotina') ? 'rotina' : 'pendencias');
   return <>
-    <header className="topo"><div><a href="#/inicio" className="voltar"><ArrowLeft size={18} /> Início</a><h1>Casa</h1></div></header>
+    <header className="topo"><div><a href="#/mais" className="voltar"><ArrowLeft size={18} /> Mais</a><h1>Casa</h1></div></header>
     <Abas itens={[['pendencias', 'Pendências'], ['rotina', 'Rotina']]} valor={aba} mudar={setAba} />
     {aba === 'pendencias' ? <Pendencias /> : <Tarefas />}
   </>;

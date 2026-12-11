@@ -52,3 +52,19 @@ export const PRIORIDADES = [
 ];
 export const prio = id => PRIORIDADES.find(p => p.id === id) || PRIORIDADES[2];
 export const COMODOS = ['Sala', 'Cozinha', 'Quarto', 'Banheiro', 'Lavanderia', 'Área externa', 'Carro', 'Geral'];
+export const CAT_OBJ = [
+  { id: 'viagem', nome: 'Viagem', cor: '#19b5c9' }, { id: 'casa', nome: 'Casa', cor: '#9b5cff' }, { id: 'dinheiro', nome: 'Dinheiro', cor: '#16a974' },
+  { id: 'saude', nome: 'Saúde', cor: '#ff6b4a' }, { id: 'carreira', nome: 'Carreira e estudos', cor: '#4a7dff' }, { id: 'casal', nome: 'Nós dois', cor: '#ff4fa3' }, { id: 'outro', nome: 'Outro', cor: '#f5a623' }
+];
+export const catObj = id => CAT_OBJ.find(c => c.id === id) || CAT_OBJ[CAT_OBJ.length - 1];
+// Progresso do objetivo: média entre etapas feitas e dinheiro juntado (o que existir)
+export function progressoObj(o, etapas) {
+  const es = etapas.filter(e => e.meta_id === o.id), feitas = es.filter(e => e.feito).length;
+  const partes = [];
+  if (es.length) partes.push(feitas / es.length);
+  if (o.alvo > 0) partes.push(Math.min(1, (o.atual || 0) / o.alvo));
+  const p = o.concluido ? 1 : partes.length ? partes.reduce((a, b) => a + b, 0) / partes.length : 0;
+  const prox = es.filter(e => !e.feito).sort((a, b) => (a.ordem || 0) - (b.ordem || 0) || String(a.id).localeCompare(String(b.id)))[0];
+  return { p, es, feitas, prox };
+}
+export function mesesAte(s) { if (!s) return null; const a = new Date(), b = pd(s); return Math.max(0, (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth()); }

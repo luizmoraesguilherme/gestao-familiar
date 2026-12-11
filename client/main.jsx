@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { useEffect, useState } from 'react';
-import { Home, Wallet, CalendarHeart, ShoppingBasket, MapPin } from 'lucide-react';
+import { Home, Wallet, CalendarHeart, ShoppingBasket, LayoutGrid } from 'lucide-react';
 import { Provider, useApp } from './store.jsx';
 import { Toast } from './ui.jsx';
 import Login from './pages/Login.jsx';
@@ -11,10 +11,12 @@ import Compras from './pages/Compras.jsx';
 import Lugares from './pages/Lugares.jsx';
 import Tarefas from './pages/Tarefas.jsx';
 import Perfil from './pages/Perfil.jsx';
+import Objetivos from './pages/Objetivos.jsx';
+import Mais from './pages/Mais.jsx';
 import './style.css';
 
-const PAGINAS = { inicio: Inicio, financas: Financas, agenda: Agenda, compras: Compras, lugares: Lugares, tarefas: Tarefas, perfil: Perfil };
-const NAV = [['inicio', 'Início', Home], ['financas', 'Finanças', Wallet], ['agenda', 'Agenda', CalendarHeart], ['compras', 'Compras', ShoppingBasket], ['lugares', 'Lugares', MapPin]];
+const PAGINAS = { inicio: Inicio, financas: Financas, agenda: Agenda, compras: Compras, lugares: Lugares, tarefas: Tarefas, perfil: Perfil, objetivos: Objetivos, mais: Mais };
+const NAV = [['inicio', 'Início', Home], ['financas', 'Finanças', Wallet], ['agenda', 'Agenda', CalendarHeart], ['compras', 'Compras', ShoppingBasket], ['mais', 'Mais', LayoutGrid]];
 const rota = () => { const h = location.hash.replace(/^#\/?/, '').split('/')[0]; return PAGINAS[h] ? h : 'inicio'; };
 
 function App() {
@@ -26,7 +28,7 @@ function App() {
   const P = PAGINAS[pag];
   return <>
     <main className={'pg pg-' + pag}><P /></main>
-    <nav className="nav">{NAV.map(([k, t, I]) => <a key={k} href={'#/' + k} className={pag === k ? 'on' : ''}><I size={24} strokeWidth={pag === k ? 2.4 : 2} /><span>{t}</span></a>)}</nav>
+    <nav className="nav">{NAV.map(([k, t, I]) => <a key={k} href={'#/' + k} className={pag === k || (k === 'mais' && ['objetivos', 'tarefas', 'lugares', 'perfil'].includes(pag)) ? 'on' : ''}><I size={24} strokeWidth={pag === k ? 2.4 : 2} /><span>{t}</span></a>)}</nav>
     <Toast />
   </>;
 }

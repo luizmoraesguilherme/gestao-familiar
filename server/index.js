@@ -7,7 +7,7 @@ import jwt from 'jsonwebtoken';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
-import { db, migrar, RECURSOS, limpar, normalizar } from './db.js';
+import { db, migrar, RECURSOS, limpar, normalizar, gerarRecorrentes, backup } from './db.js';
 
 const PROD = process.env.NODE_ENV === 'production';
 let SEGREDO = process.env.JWT_SECRET;
@@ -76,6 +76,17 @@ app.post('/api/auth/entrar', limiteAuth, async (req, res) => {
   res.json(await perfil(u.id));
 });
 
+// Redefinir senha com o código que outra pessoa da família gerou
+app.post('/api/auth/redefinir', limiteAuth, async (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase(), cod = String(req.body.codigo || '').trim().toUpperCase(), senha = String(req.body.senha || '');
+  if (senha.length < 6) return res.status(400).json({ erro: 'A nova senha precisa ter pelo menos 6 caracteres.' });
+  const u = await db('users').where({ email }).first();
+  if (!u || !u.reset_codigo || u.reset_codigo !== cod || Number(u.reset_expira) < Date.now()) return res.status(400).json({ erro: 'Código inválido ou vencido. Peça um novo.' });
+  await db('users').where({ id: u.id }).update({ senha_hash: await bcrypt.hash(senha, 10), reset_codigo: null, reset_expira: null });
+  emitir(res, u);
+  res.json(await perfil(u.id));
+});
+
 app.post('/api/auth/sair', (req, res) => { res.clearCookie('sessao'); res.json({ ok: true }); });
 
 // Tudo abaixo exige login
@@ -103,7 +114,16 @@ app.patch('/api/eu', async (req, res) => {
   res.json(await perfil(req.uid));
 });
 
+app.post('/api/membros/:id/codigo-senha', async (req, res) => {
+  const alvo = await db('users').where({ id: req.params.id, household_id: req.hh }).first();
+  if (!alvo || alvo.id === req.uid) return res.status(404).json({ erro: 'Pessoa não encontrada na família.' });
+  const cod = crypto.randomBytes(3).toString('hex').toUpperCase();
+  await db('users').where({ id: alvo.id }).update({ reset_codigo: cod, reset_expira: String(Date.now() + 30 * 60e3) });
+  res.json({ codigo: cod, validoMin: 30 });
+});
+
 app.get('/api/tudo', async (req, res) => {
+  await gerarRecorrentes(req.hh);
   const out = {};
   for (const r of Object.keys(RECURSOS)) out[r] = (await db(r).where({ household_id: req.hh }).orderBy('id')).map(l => normalizar(r, l));
   res.json(out);
@@ -138,5 +158,6 @@ app.get(/^(?!\/api).*/, (req, res) => {
 });
 
 const porta = Number(process.env.PORT || 3000);
-migrar().then(() => app.listen(porta, () => console.log(`Família Moraes rodando na porta ${porta}`)))
+const fazerBackup = () => backup().then(() => console.log('Backup feito')).catch(e => console.error('Backup falhou:', e.message));
+migrar().then(() => { fazerBackup(); setInterval(fazerBackup, 24 * 3600e3); }).then(() => app.listen(porta, () => console.log(`Família Moraes rodando na porta ${porta}`)))
   .catch(e => { console.error('Falha ao preparar o banco:', e); process.exit(1); });
