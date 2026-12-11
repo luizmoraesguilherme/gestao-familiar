@@ -1,7 +1,8 @@
-import { Wallet, CalendarHeart, ShoppingBasket, MapPin, Sparkles, Receipt, CalendarDays, Pin, ChevronRight } from 'lucide-react';
+import { Wrench, Wallet, CalendarHeart, ShoppingBasket, MapPin, Sparkles, Receipt, CalendarDays, Pin, ChevronRight } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { Avatar, Barra } from '../ui.jsx';
 import { brl, brlCurto, dataBR, dias, financasDoMes, hoje, saudacao, tarefaStatus, ym } from '../util.js';
+import { prio } from '../util.js';
 
 export default function Inicio() {
   const { perfil, t, membro } = useApp();
@@ -18,8 +19,11 @@ export default function Inicio() {
   const totalVenc = vencendo.reduce((s, c) => s + c.valor, 0), atrasadas = vencendo.filter(c => dias(c.vencimento) < 0).length;
   const metaTop = [...t.metas].sort((a, b) => b.atual / (b.alvo || 1) - a.atual / (a.alvo || 1))[0];
   const recPend = t.lembretes.filter(l => !l.feito).length, recImp = t.lembretes.filter(l => !l.feito && l.importante).length, hojeEv = t.eventos.filter(e => e.data === h).length;
+  const pend = t.pendencias.filter(x => !x.feito), urgentes = pend.filter(x => x.prioridade === 'urgente');
+  const topPend = [...pend].sort((a, b) => prio(a.prioridade).peso - prio(b.prioridade).peso)[0];
   const linha = [
     ...vencendo.map(c => ({ d: c.vencimento, ico: Receipt, cor: 'var(--fin)', t: c.descricao, s: brl(c.valor), href: '#/financas' })),
+    ...pend.filter(x => x.prazo && dias(x.prazo) <= 7).map(x => ({ d: x.prazo < h ? h : x.prazo, ico: Wrench, cor: prio(x.prioridade).cor, t: x.titulo, s: (x.prazo < h ? 'Atrasada · ' : '') + prio(x.prioridade).nome, href: '#/tarefas' })),
     ...semana.map(e => ({ d: e.data, ico: CalendarDays, cor: 'var(--age)', t: e.titulo, s: e.hora || 'Dia todo', href: '#/agenda' }))
   ].sort((a, b) => a.d.localeCompare(b.d)).slice(0, 6);
 
@@ -35,7 +39,7 @@ export default function Inicio() {
       <a href="#/financas" className="ind"><span>Metas</span><b>{metas == null ? '—' : Math.round(metas) + '%'}</b>{metaTop ? <><Barra p={metaTop.atual / (metaTop.alvo || 1) * 100} cor="var(--fin)" /><small>{metaTop.nome}{t.metas.length > 1 ? ` e mais ${t.metas.length - 1}` : ''}</small></> : <small>Crie a primeira meta</small>}</a>
       <a href="#/agenda" className="ind"><span>Lembretes</span><b>{recPend}</b><small>{recImp ? `${recImp} importante${recImp > 1 ? 's' : ''} · ` : ''}{hojeEv} compromisso{hojeEv === 1 ? '' : 's'} hoje</small></a>
       <a href="#/compras" className="ind"><span>Faltando em casa</span><b>{naLista.length}</b><small>{naLista.length ? `ite${naLista.length > 1 ? 'ns' : 'm'} na lista` : 'Despensa cheia'}</small></a>
-      <a href="#/tarefas" className="ind"><span>Tarefas de hoje</span><b>{tarefasAtras.length}</b><small>{tarefasAtras.length ? tarefasAtras[0].titulo : t.tarefas.length ? 'Casa em dia' : 'Dividam as tarefas'}</small></a>
+      <a href="#/tarefas" className="ind"><span>Pendências da casa</span><b>{pend.length}</b><small>{topPend ? `${urgentes.length ? urgentes.length + ' urgente' + (urgentes.length > 1 ? 's' : '') + ' · ' : ''}${topPend.titulo}` : 'Casa em ordem'}</small></a>
     </section>
 
     <section className="cards">
@@ -43,7 +47,7 @@ export default function Inicio() {
       <a href="#/agenda" className="mod mod-age"><CalendarHeart size={28} /><b>Agenda e recados</b><span>{semana.length} esta semana</span></a>
       <a href="#/compras" className="mod mod-com"><ShoppingBasket size={28} /><b>Compras</b><span>{naLista.length} na lista</span></a>
       <a href="#/lugares" className="mod mod-lug"><MapPin size={28} /><b>Lugares</b><span>{queremos.length} para conhecer</span></a>
-      <a href="#/tarefas" className="mod mod-tar wide"><Sparkles size={28} /><b>Tarefas da casa</b><span>{tarefasAtras.length ? `${tarefasAtras.length} para fazer hoje` : 'Tudo em dia'}</span></a>
+      <a href="#/tarefas" className="mod mod-tar wide"><Wrench size={28} /><b>Casa</b><span>{pend.length ? `${pend.length} pendência${pend.length > 1 ? 's' : ''}${urgentes.length ? ` · ${urgentes.length} urgente${urgentes.length > 1 ? 's' : ''}` : ''}` : 'Nada pendente'}{tarefasAtras.length ? ` · ${tarefasAtras.length} da rotina hoje` : ''}</span></a>
     </section>
 
     {recados.length > 0 && <><h2>Não esquecer</h2><div className="card">{recados.map(l => <a key={l.id} href="#/agenda" className="row link"><Pin size={18} color="var(--age)" /><span className="grow">{l.texto}</span><Avatar m={membro(l.user_id)} size={24} /></a>)}</div></>}

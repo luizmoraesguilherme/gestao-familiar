@@ -137,3 +137,7 @@ details summary{cursor:pointer;font-weight:800;color:var(--mute);padding:14px 4p
 @media(min-width:900px){.login{flex-direction:row}.login-arte{height:auto;flex:1;border-radius:0 40px 40px 0}.login-box{align-self:center}}
 .topo-mes{flex-wrap:wrap}.topo-mes .mes{width:100%;justify-content:space-between;background:var(--card);border-radius:16px;box-shadow:var(--sombra)}
 .mes b{white-space:nowrap}
+.btn-tar{background:var(--tar)}
+.pill.prio{display:inline-flex;align-items:center;gap:6px}.pill.prio i{width:10px;height:10px;border-radius:50%;background:var(--p)}
+.pill.prio.on{background:var(--p);color:#fff}.pill.prio.on i{background:#fff}
+.bola{width:12px;height:12px;border-radius:50%;display:inline-block}

@@ -31,7 +31,8 @@ export const RECURSOS = {
   compras:    { nome: 's', qtd: 's', categoria: 's', feito: 'b' },
   despensa:   { nome: 's', categoria: 's' },
   lugares:    { nome: 's', categoria: 's', endereco: 's', link: 's', nota: 't', status: 's', avaliacao: 'i' },
-  tarefas:    { titulo: 's', responsavel_id: 'i', frequencia: 's', ultima_vez: 'd' }
+  tarefas:    { titulo: 's', responsavel_id: 'i', frequencia: 's', ultima_vez: 'd' },
+  pendencias: { titulo: 's', prioridade: 's', comodo: 's', responsavel_id: 'i', prazo: 'd', nota: 't', feito: 'b', feito_em: 'd' }
 };
 
 export async function migrar() {

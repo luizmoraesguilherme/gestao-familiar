@@ -46,3 +46,9 @@ export function tarefaStatus(t) {
   const faltam = f[1] - (-dias(t.ultima_vez));
   return { atrasada: faltam < 0, faltam, txt: faltam < 0 ? `Atrasada ${-faltam} dia${faltam < -1 ? 's' : ''}` : faltam === 0 ? 'Fazer hoje' : `Em ${faltam} dia${faltam > 1 ? 's' : ''}` };
 }
+export const PRIORIDADES = [
+  { id: 'urgente', nome: 'Urgente', cor: '#e5484d', peso: 0 }, { id: 'alta', nome: 'Alta', cor: '#ff8a3d', peso: 1 },
+  { id: 'media', nome: 'Média', cor: '#ffb020', peso: 2 }, { id: 'baixa', nome: 'Quando der', cor: '#8a94a6', peso: 3 }
+];
+export const prio = id => PRIORIDADES.find(p => p.id === id) || PRIORIDADES[2];
+export const COMODOS = ['Sala', 'Cozinha', 'Quarto', 'Banheiro', 'Lavanderia', 'Área externa', 'Carro', 'Geral'];
