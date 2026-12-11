@@ -49,6 +49,7 @@ export async function migrar() {
     t.integer('household_id').unsigned().references('households.id'); t.string('cor', 16);
     t.timestamp('created_at').defaultTo(db.fn.now());
   });
+  if (!(await s.hasColumn('households', 'fisio'))) await s.alterTable('households', t => t.string('fisio', 255));
   for (const c of ['reset_codigo', 'reset_expira']) if (!(await s.hasColumn('users', c))) await s.alterTable('users', t => t.string(c, 40));
   for (const [nome, campos] of Object.entries(RECURSOS)) {
     if (await s.hasTable(nome)) {

@@ -1,0 +1,89 @@
+// Card da Gabi: sobe um painel falso no lugar do site dela e confere acesso e repasse
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const PORTA = 4000 + Math.floor(Math.random() * 90);
+const BASE = `http://127.0.0.1:${PORTA}/api`;
+const SENHA = 'senha-do-painel-teste';
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'familia-fisio-'));
+let srv, painel, portaPainel;
+const vistos = []; let logins = 0, expirar = false;
+
+function cliente() {
+  let cookie = '';
+  return async (url, metodo = 'GET', corpo) => {
+    const r = await fetch(BASE + url, { method: metodo, headers: { 'content-type': 'application/json', cookie }, body: corpo ? JSON.stringify(corpo) : undefined });
+    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    return { status: r.status, json: await r.json().catch(() => null) };
+  };
+}
+
+before(async () => {
+  painel = http.createServer(async (req, res) => {
+    let corpo = ''; for await (const c of req) corpo += c;
+    const send = (s, j, h = {}) => { res.writeHead(s, { 'content-type': 'application/json', ...h }); res.end(JSON.stringify(j)); };
+    if (req.url === '/api/admin/login') {
+      logins++;
+      return JSON.parse(corpo).password === SENHA ? send(200, { ok: true }, { 'set-cookie': `gabi_session=tok${logins}; HttpOnly; SameSite=Strict; Path=/` }) : send(401, { error: 'Senha incorreta.' });
+    }
+    if (expirar || !/gabi_session=tok\d+/.test(req.headers.cookie || '')) { expirar = false; return send(401, { error: 'Entre com a senha do painel.' }); }
+    vistos.push({ m: req.method, url: req.url, corpo });
+    if (req.url.startsWith('/api/admin/bookings') && req.method === 'GET') return send(200, { bookings: [{ id: 1, name: 'Maria', slot: '2026-12-12T09:00', status: 'pendente', service: 'idosos' }], total: 1, counts: { pendente: 1 } });
+    if (req.url === '/api/admin/bookings/1' && req.method === 'PATCH') return send(200, { booking: { id: 1, status: JSON.parse(corpo).status } });
+    send(200, { ok: true });
+  });
+  await new Promise(r => painel.listen(0, '127.0.0.1', r));
+  portaPainel = painel.address().port;
+  srv = spawn(process.execPath, ['server/index.js'], { env: { ...process.env, PORT: String(PORTA), DATA_DIR: dir, NODE_ENV: 'test', GABI_URL: `http://127.0.0.1:${portaPainel}`, GABI_ADMIN_PASSWORD: SENHA }, stdio: 'pipe' });
+  for (let i = 0; i < 50; i++) { try { await fetch(BASE + '/eu'); return; } catch { await new Promise(r => setTimeout(r, 100)); } }
+  throw new Error('servidor não subiu');
+});
+after(() => { srv?.kill(); painel?.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+
+test('card da Gabi: ligar com a senha, repassar ao painel e restringir a uma pessoa', async () => {
+  const g = cliente(), gabi = cliente(), fora = cliente();
+  const rg = await g('/auth/cadastro', 'POST', { nome: 'Guilherme', email: 'g@f.com', senha: '123456' });
+  const rb = await gabi('/auth/cadastro', 'POST', { nome: 'Gabi', email: 'gabi@f.com', senha: '123456', codigo: rg.json.familia.codigo });
+  await fora('/auth/cadastro', 'POST', { nome: 'Outro', email: 'x@f.com', senha: '123456' });
+  assert.deepEqual(rg.json.fisio, { disponivel: true, ligado: false, pode: false });
+
+  assert.equal((await g('/fisio/painel/bookings')).status, 403);
+  assert.equal((await g('/fisio/ligar', 'POST', { senha: 'errada' })).status, 401);
+  const lig = await g('/fisio/ligar', 'POST', { senha: SENHA });
+  assert.equal(lig.json.pode, true); assert.equal(lig.json.acesso, 'todos');
+  assert.equal((await gabi('/eu')).json.fisio.pode, true);
+
+  const ag = await gabi('/fisio/painel/bookings?from=2026-12-11&status=pendente,confirmado');
+  assert.equal(ag.status, 200); assert.equal(ag.json.bookings[0].name, 'Maria');
+  assert.equal(vistos.at(-1).url, '/api/admin/bookings?from=2026-12-11&status=pendente,confirmado');
+  const conf = await g('/fisio/painel/bookings/1', 'PATCH', { status: 'confirmado' });
+  assert.equal(conf.json.booking.status, 'confirmado');
+
+  // Só as rotas liberadas passam; produtos, pedidos e fotos continuam só no site dela
+  assert.equal((await g('/fisio/painel/orders')).status, 404);
+  assert.equal((await g('/fisio/painel/prices', 'PUT', {})).status, 404);
+  assert.equal((await g('/fisio/painel/../login', 'POST', {})).status, 404);
+
+  // Sessão do painel expirou: entra de novo sozinho
+  const antes = logins; expirar = true;
+  assert.equal((await g('/fisio/painel/clients')).status, 200);
+  assert.equal(logins, antes + 1);
+
+  // Outra família não vê nada
+  assert.equal((await fora('/fisio/painel/bookings')).status, 403);
+  assert.deepEqual((await fora('/eu')).json.fisio, { ligado: false, disponivel: false, pode: false });
+
+  // Deixa só para a Gabi
+  const so = await gabi('/fisio/acesso', 'PATCH', { acesso: [rb.json.user.id] });
+  assert.deepEqual(so.json.acesso, [rb.json.user.id]);
+  assert.equal((await g('/fisio/painel/bookings')).status, 403);
+  assert.equal((await g('/eu')).json.fisio.pode, false);
+  assert.equal((await g('/fisio/acesso', 'PATCH', { acesso: 'todos' })).status, 403);
+  assert.equal((await gabi('/fisio/acesso', 'PATCH', { acesso: [rg.json.user.id] })).status, 400);
+  assert.equal((await gabi('/fisio/painel/bookings')).status, 200);
+});

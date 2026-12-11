@@ -1,11 +1,13 @@
-import { Car, Target, Wrench, Wallet, CalendarHeart, ShoppingBasket, MapPin, Sparkles, Receipt, CalendarDays, Pin, ChevronRight } from 'lucide-react';
+import { HeartPulse, Car, Target, Wrench, Wallet, CalendarHeart, ShoppingBasket, MapPin, Sparkles, Receipt, CalendarDays, Pin, ChevronRight } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { Avatar, Barra } from '../ui.jsx';
 import { brl, brlCurto, dataBR, dias, financasDoMes, hoje, saudacao, tarefaStatus, ym } from '../util.js';
 import { manutStatus, prio, progressoObj } from '../util.js';
+import { useResumoFisio } from './Fisio.jsx';
 
 export default function Inicio() {
   const { perfil, t, membro } = useApp();
+  const fis = useResumoFisio(perfil.fisio?.pode);
   const m = ym(new Date()), f = financasDoMes(t, m), h = hoje();
   const vencendo = t.contas.filter(c => !c.pago && c.vencimento && dias(c.vencimento) <= 7).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
   const semana = t.eventos.filter(e => e.data && dias(e.data) >= 0 && dias(e.data) <= 7);
@@ -47,6 +49,8 @@ export default function Inicio() {
     </section>
 
     <section className="cards">
+      {perfil.fisio?.pode && <a href="#/fisio" className="mod mod-fis"><HeartPulse size={28} /><b>Fisio da Gabi</b>
+        <span>{!fis ? 'Agenda e clientes' : `${fis.hoje ? `${fis.hoje} atendimento${fis.hoje > 1 ? 's' : ''} hoje${fis.prox ? ` · próximo ${fis.prox.slot.slice(11)} ${fis.prox.name.split(' ')[0]}` : ''}` : 'Nenhum atendimento hoje'}${fis.pedidos ? ` · ${fis.pedidos} pedido${fis.pedidos > 1 ? 's' : ''} novo${fis.pedidos > 1 ? 's' : ''}` : ''}`}</span></a>}
       <a href="#/financas" className="mod mod-fin"><Wallet size={28} /><b>Finanças</b><span>{brlCurto(f.aPagar)} a pagar</span></a>
       <a href="#/agenda" className="mod mod-age"><CalendarHeart size={28} /><b>Agenda e recados</b><span>{semana.length} esta semana</span></a>
       <a href="#/compras" className="mod mod-com"><ShoppingBasket size={28} /><b>Compras</b><span>{naLista.length} na lista</span></a>

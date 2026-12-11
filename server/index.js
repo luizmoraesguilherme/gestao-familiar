@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
 import { db, migrar, RECURSOS, limpar, normalizar, gerarRecorrentes, backup } from './db.js';
+import { montarFisio, fisioInfo } from './fisio.js';
 
 const PROD = process.env.NODE_ENV === 'production';
 let SEGREDO = process.env.JWT_SECRET;
@@ -37,7 +38,7 @@ async function perfil(uid) {
   if (!u) return null;
   const hh = await db('households').where({ id: u.household_id }).first();
   const membros = await db('users').where({ household_id: u.household_id }).select('id', 'nome', 'cor');
-  return { user: { id: u.id, nome: u.nome, email: u.email, cor: u.cor }, familia: { id: hh.id, nome: hh.nome, codigo: hh.codigo }, membros };
+  return { user: { id: u.id, nome: u.nome, email: u.email, cor: u.cor }, familia: { id: hh.id, nome: hh.nome, codigo: hh.codigo }, membros, fisio: await fisioInfo(u.household_id, u.id) };
 }
 
 const limiteAuth = rateLimit({ windowMs: 15 * 60e3, limit: 30, standardHeaders: true, legacyHeaders: false, message: { erro: 'Muitas tentativas. Espere alguns minutos.' } });
@@ -121,6 +122,8 @@ app.post('/api/membros/:id/codigo-senha', async (req, res) => {
   await db('users').where({ id: alvo.id }).update({ reset_codigo: cod, reset_expira: String(Date.now() + 30 * 60e3) });
   res.json({ codigo: cod, validoMin: 30 });
 });
+
+montarFisio(app, { limite: limiteAuth });
 
 app.get('/api/tudo', async (req, res) => {
   await gerarRecorrentes(req.hh);

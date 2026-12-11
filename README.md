@@ -20,3 +20,8 @@ App para o casal organizar a vida: finanças (contas, lançamentos, orçamento, 
 - A cada push na `main`, o GitHub Actions roda os testes (`npm test`) e publica a imagem `ghcr.io/luizmoraesguilherme/gestao-familiar` (tags `latest` e o commit).
 - Projeto Docker `familia` no VPS (`deploy/docker-compose.yml`) usa essa imagem. Para atualizar, basta recriar o projeto (ele baixa a `latest`). Dados (SQLite + backups diários) no volume `familia-data`.
 - HTTPS pelo projeto `proxy` (`deploy/proxy.compose.yml`), um Caddy separado na rede `edge` que atende também o Bling MCP, o n8n e a loja. Endereço: https://familia.179-197-74-252.sslip.io
+
+## Card "Fisio da Gabi"
+- O servidor do app conversa com o painel do site da Gabi (projeto `gabi-fisio`, porta 3100 do VPS) usando `GABI_ADMIN_PASSWORD`, que fica só no ambiente do projeto `familia` no VPS. O navegador nunca recebe a senha nem o cookie do painel.
+- Só passam as rotas de agenda, clientes, pacotes, folgas e preços (leitura); loja, produtos e fotos continuam só no painel do site.
+- Para ligar o card, alguém da família digita uma vez a senha do painel em Mais → Fisio da Gabi. A partir daí, o botão no topo da tela define quem vê: toda a família ou só algumas pessoas (ex.: só a Gabi). O card fica ligado a uma família só.

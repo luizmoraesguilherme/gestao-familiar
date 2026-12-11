@@ -1,4 +1,4 @@
-import { Target, Wrench, MapPin, UserRound, ChevronRight, Car } from 'lucide-react';
+import { Target, Wrench, MapPin, UserRound, ChevronRight, Car, HeartPulse } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { Avatar } from '../ui.jsx';
 import { manutStatus, progressoObj } from '../util.js';
@@ -12,6 +12,7 @@ export default function Mais() {
     ['#/objetivos', Target, 'var(--obj)', 'Objetivos', obj.length ? `${obj.length} em andamento · ${media}% no geral` : 'Planejem o próximo sonho'],
     ['#/tarefas', Wrench, 'var(--tar)', 'Casa', pend.length ? `${pend.length} pendência${pend.length > 1 ? 's' : ''} · rotina da casa` : 'Pendências e rotina da casa'],
     ['#/carro', Car, 'var(--car)', 'Carro', t.veiculos.length ? (carAtras ? `${carAtras} manutenç${carAtras > 1 ? 'ões' : 'ão'} atrasada${carAtras > 1 ? 's' : ''}` : `${t.veiculos.map(v => v.nome).join(', ')} · tudo em dia`) : 'Manutenção, documentos e consumo'],
+    ...(perfil.fisio?.pode || (perfil.fisio?.disponivel && !perfil.fisio?.ligado) ? [['#/fisio', HeartPulse, 'var(--fis)', 'Fisio da Gabi', perfil.fisio.pode ? 'Agenda, clientes, pacotes e folgas' : 'Ligar a agenda do site da Gabi']] : []),
     ['#/lugares', MapPin, 'var(--lug)', 'Lugares', `${lug.length} para conhecer`],
     ['#/perfil', UserRound, 'var(--age)', 'Família e perfil', `${perfil.membros.length} na família · convite e senha`]
   ];
