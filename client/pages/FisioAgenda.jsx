@@ -144,7 +144,7 @@ export function Atendimento({ b, svc, servicos, h, mudar, recarregar, verCliente
   const { avisar } = useApp();
   const [modo, setModo] = useState(null); // remarcar | concluir | evolucao | pagar | editar
   const [novo, setNovo] = useState(b.slot); const [conf, setConf] = useState(false); const [env, setEnv] = useState(false);
-  const [preco, setPreco] = useState(b.price != null ? emReais(b.price) : '');
+  const [preco, setPreco] = useState(b.price != null ? emReais(b.price) : ''); const [mudaValor, setMudaValor] = useState(b.price == null);
   const ativo = b.status === 'confirmado' || b.status === 'pendente', passou = b.slot.slice(0, 10) <= h;
   const salvarSlot = async () => {
     setEnv(true);
@@ -154,7 +154,7 @@ export function Atendimento({ b, svc, servicos, h, mudar, recarregar, verCliente
       avisar('Remarcado!'); recarregar(); window.open(wa(b.phone, MSG.remarcado(r.booking)), '_blank', 'noopener'); fechar();
     } catch (e) { avisar(e.message); } finally { setEnv(false); }
   };
-  const salvarPreco = async () => { try { await fisio('bookings/' + b.id, { method: 'PATCH', body: { price: preco } }); avisar('Valor salvo.'); recarregar(); } catch (e) { avisar(e.message); } };
+  const salvarPreco = async () => { try { await fisio('bookings/' + b.id, { method: 'PATCH', body: { price: preco } }); avisar('Valor salvo.'); recarregar(); fechar(); } catch (e) { avisar(e.message); } };
   const salvarEd = async v => { try { await fisio('bookings/' + b.id, { method: 'PATCH', body: { service: v.service, address: v.address, forWhom: v.for_whom || '', notes: v.notes || '' } }); avisar('Atendimento atualizado.'); recarregar(); fechar(); } catch (e) { avisar(e.message); } };
   const excluir = async () => { try { await fisio('bookings/' + b.id, { method: 'DELETE' }); avisar('Atendimento excluído.'); recarregar(); fechar(); } catch (e) { avisar(e.message); } };
   const desfazer = async () => {
@@ -168,25 +168,25 @@ export function Atendimento({ b, svc, servicos, h, mudar, recarregar, verCliente
   if (modo === 'pagar') return <Pagamento alvo={{ tipo: 'avulso', id: b.id, name: b.name, phone: b.phone, price: b.price, slot: b.slot }} fechar={fechar} pronto={recarregar} />;
 
   const msg = ativo ? MSG.lembrete(b, svc, h) : b.status === 'faltou' ? MSG.falta(b, h) : '';
-  return <div className="form">
+  const pagoTxt = b.payments?.length ? ` · ${b.payments.map(x => nomeMetodo(x.method)).filter((x, i, l) => l.indexOf(x) === i).join(', ')}` : '';
+  return <div className="form pilha">
     <div className="fis-at-top"><span className="fis-st" style={{ color: STATUS[b.status]?.[1] }}>{STATUS[b.status]?.[0]}</span>
       <b className="obj-n">{diaLongo(b.slot.slice(0, 10))} · {b.slot.slice(11)}</b>
       <small className="mute">{svc}{b.pkg ? ` · ${b.pkg.n ? `sessão ${b.pkg.n} de ${b.pkg.sessions}` : 'sessão'} do pacote` : ''}{b.for_whom ? ` · para ${b.for_whom}` : ''}</small>
-      {b.notes && <small className="fis-nota">“{b.notes}”</small>}</div>
+      {b.notes && <small className="fis-nota">“{b.notes}”</small>}
+      <small className="mute">{fone(b.phone)}{b.address ? ` · ${b.address}` : ''}</small></div>
     <div className="fis-ficha">
       <a className="btn btn-fis" href={wa(b.phone, msg)} target="_blank" rel="noopener"><MessageCircle size={18} /> {ativo ? 'Lembrete' : b.status === 'faltou' ? 'Mensagem' : 'WhatsApp'}</a>
       {b.address && <a className="btn leve" href={waze(b.address)} target="_blank" rel="noopener"><Navigation size={18} /> Waze</a>}
       <button type="button" className="btn leve" onClick={() => verCliente(b)}><UserRound size={18} /> Ficha</button>
     </div>
-    <p className="mute" style={{ margin: 0 }}>{fone(b.phone)}{b.address ? ` · ${b.address}` : ''}</p>
 
     {b.pkg ? <div className="fis-pay-linha"><Wallet size={18} /><span className="grow">Pacote de {b.pkg.sessions} sessões</span>
       <span className={'fis-pago' + (b.pkg.paid ? ' ok' : '')}>{b.pkg.paid ? <><Check size={12} /> Pago</> : b.pkg.balance != null ? `falta ${brl(b.pkg.balance)}` : 'sem valor'}</span></div>
-      : b.price != null && (b.paidAmount > 0 || b.status === 'concluido') ? <div className="fis-pay-linha"><Wallet size={18} />
-        <span className="grow">{brl(b.price)}{b.payments?.length ? ` · ${b.payments.map(x => nomeMetodo(x.method)).filter((x, i, l) => l.indexOf(x) === i).join(', ')}` : ''}</span>
-        {b.balance > 0 ? <button type="button" className="mini ok" onClick={() => setModo('pagar')}>Receber {brl(b.balance)}</button> : <span className="fis-pago ok"><Check size={12} /> Pago</span>}</div>
-      : <div className="campo"><label htmlFor="a_val">Valor do atendimento (R$)</label><div className="add-l"><input id="a_val" inputMode="decimal" value={preco} placeholder="Ex.: 150" onChange={e => setPreco(e.target.value)} /><button type="button" className="btn btn-fis" onClick={salvarPreco} aria-label="Salvar valor"><Check /></button></div>
-        {b.price != null && <button type="button" className="mini" style={{ marginTop: 8 }} onClick={() => setModo('pagar')}><Wallet size={14} /> Já recebi</button>}</div>}
+      : mudaValor ? <div className="campo"><label htmlFor="a_val">Valor do atendimento (R$)</label><div className="add-l"><input id="a_val" inputMode="decimal" value={preco} placeholder="Ex.: 150" onChange={e => setPreco(e.target.value)} /><button type="button" className="btn btn-fis" onClick={salvarPreco} aria-label="Salvar valor"><Check /></button></div></div>
+      : <div className="fis-pay-linha"><Wallet size={18} />
+        <button type="button" className="grow txt" onClick={() => setMudaValor(true)} aria-label="Mudar o valor"><b>{brl(b.price)}</b><small className="mute">{b.balance > 0 ? (b.paidAmount > 0 ? `já pagou ${brl(b.paidAmount)}${pagoTxt}` : 'a receber') : `pago${pagoTxt}`}</small></button>
+        {b.balance > 0 ? <button type="button" className="mini ok" onClick={() => setModo('pagar')}>{b.paidAmount > 0 ? `Receber ${brl(b.balance)}` : 'Já recebi'}</button> : <span className="fis-pago ok"><Check size={12} /> Pago</span>}</div>}
 
     {b.status === 'concluido' && <div className="fis-evo">
       <span className="meta-r"><b><NotebookPen size={16} style={{ verticalAlign: -3 }} /> Evolução</b><button type="button" className="mini" onClick={() => setModo('evolucao')}><Pencil size={14} /> {b.evolution ? 'Editar' : 'Escrever'}</button></span>
@@ -194,18 +194,23 @@ export function Atendimento({ b, svc, servicos, h, mudar, recarregar, verCliente
       {(b.pain_before != null || b.pain_after != null) && <small className="mute">Dor: {b.pain_before ?? '–'} antes → {b.pain_after ?? '–'} depois</small>}
     </div>}
 
-    {(ativo || b.status === 'faltou' || b.status === 'cancelado') && (modo === 'remarcar' ? <><SlotRow valor={novo} mudar={setNovo} servico={b.service} excluir={b.id} />
+    {modo === 'remarcar' ? <><SlotRow valor={novo} mudar={setNovo} servico={b.service} excluir={b.id} />
       <div className="acts"><button type="button" className="btn leve" onClick={() => setModo(null)}>Voltar</button><button type="button" className="btn btn-fis" disabled={env || !/T\d\d:\d\d$/.test(novo) || (novo === b.slot && ativo)} onClick={salvarSlot}>Remarcar e avisar</button></div></>
-      : <button type="button" className="btn leve grande" onClick={() => setModo('remarcar')}><CalendarClock size={18} /> {ativo ? 'Remarcar' : 'Marcar outro horário'}</button>)}
+      : <>
+        {ativo && <div className="dois-btn">
+          <button type="button" className="btn leve" onClick={() => setModo('remarcar')}><CalendarClock size={18} /> Remarcar</button>
+          <button type="button" className="btn leve del-t" onClick={() => { const w = window.open(wa(b.phone, MSG.cancelado(b)), '_blank', 'noopener'); mudar(b, 'cancelado').then(ok => { if (!ok) w?.close(); else fechar(); }); }}><X size={18} /> Desmarcar</button></div>}
+        {(b.status === 'faltou' || b.status === 'cancelado') && <button type="button" className="btn leve grande" onClick={() => setModo('remarcar')}><CalendarClock size={18} /> Marcar outro horário</button>}
+        {ativo && b.status === 'confirmado' && passou && <div className="dois-btn">
+          <button type="button" className="btn leve" onClick={() => { mudar(b, 'faltou'); fechar(); }}><UserX size={18} /> Faltou</button>
+          <button type="button" className="btn btn-fis" onClick={() => setModo('concluir')}><Check size={18} /> Feito</button></div>}
+      </>}
 
-    <div className="fis-pac-acts"><button type="button" className="mini" onClick={() => setModo('editar')}><Pencil size={14} /> Editar detalhes</button>
+    <details className="mais-op"><summary>Mais opções</summary><div className="fis-pac-acts">
+      <button type="button" className="mini" onClick={() => setModo('editar')}><Pencil size={14} /> Editar detalhes</button>
+      {b.price != null && !b.pkg && !mudaValor && <button type="button" className="mini" onClick={() => setMudaValor(true)}><Wallet size={14} /> Mudar o valor</button>}
       {['concluido', 'faltou', 'cancelado'].includes(b.status) && <button type="button" className="mini" onClick={desfazer}><Undo2 size={14} /> Desfazer ({STATUS[b.status][0].toLowerCase()})</button>}
-      <button type="button" className="mini" onClick={() => conf ? excluir() : setConf(true)}><Trash2 size={14} /> {conf ? 'Confirmar exclusão' : 'Excluir do histórico'}</button></div>
-    {ativo && <div className="acts fis-at-acts">
-      <button type="button" className="btn del" onClick={() => { const w = window.open(wa(b.phone, MSG.cancelado(b)), '_blank', 'noopener'); mudar(b, 'cancelado').then(ok => { if (!ok) w?.close(); else fechar(); }); }}><X size={18} /> Desmarcar</button>
-      {b.status === 'confirmado' && passou && <button type="button" className="btn leve" onClick={() => { mudar(b, 'faltou'); fechar(); }}><UserX size={18} /> Faltou</button>}
-      {b.status === 'confirmado' && passou && <button type="button" className="btn btn-fis" onClick={() => setModo('concluir')}><Check size={18} /> Feito</button>}
-    </div>}
+      <button type="button" className="mini del-t" onClick={() => conf ? excluir() : setConf(true)}><Trash2 size={14} /> {conf ? 'Confirmar exclusão' : 'Excluir do histórico'}</button></div></details>
   </div>;
 }
 

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, HeartPulse, Lock, Check, X, MessageCircle, MapPin, CalendarOff, Package, Users, Plus, Search, ChevronRight, Clock, CalendarDays, List, Bell, Pencil, Trash2, Settings, Navigation, Cake, UserX, Wallet, CalendarPlus, Repeat } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { ArrowLeft, HeartPulse, Lock, Check, X, MessageCircle, MapPin, CalendarOff, Package, Users, Plus, Search, ChevronRight, Clock, CalendarDays, List, CalendarClock, Pencil, Trash2, Settings, Navigation, Cake, UserX, Wallet, CalendarPlus, Repeat } from 'lucide-react';
 import { api, useApp } from '../store.jsx';
-import { Abas, Avatar, Barra, Formulario, Sheet, Vazio } from '../ui.jsx';
+import { Abas, Avatar, Barra, Formulario, Kpis, Sheet, Vazio } from '../ui.jsx';
 import { brl, brlCurto, dataBR, hoje, ym } from '../util.js';
 import { STATUS, somaDias, wa, waze, primeiro, diaLongo, fisio, fone, MSG, CFG, setCFG, aniversario, oquePacote, lembreteEnviado, marcarLembrete, setPRECOS, precoRenovacao, cobrancaDoDia } from './fisio-util.js';
 import { NovoAgendamento, Atendimento, Calendario } from './FisioAgenda.jsx';
@@ -150,56 +150,62 @@ function Painel({ ajustes, setAjustes }) {
   const folgas = new Set(d.folgas.map(f => f.day));
   const mesPorDia = doMes.reduce((m, b) => { (m[b.slot.slice(0, 10)] ||= []).push(b); return m; }, {});
   const lembrados = lembrar.filter(b => lembreteEnviado(b.id)).length;
-  const aReceber = d.fin ? d.fin.toReceive : d.resumo.toReceive;
   // Waze não aceita várias paradas: o botão do dia leva até a próxima cliente (a que começa agora ou depois; 10 min de tolerância para atraso)
   const proxParada = hojeL.find(b => { const [hh, mm] = b.slot.slice(11).split(':').map(Number); return b.address && hh * 60 + mm + 10 > agoraMin; });
 
-  const Item = ({ b, acoes, embaixo }) => <div className={'row fis-b' + (embaixo ? ' embaixo' : '')}>
-    <span className="fis-hora"><b>{b.slot.slice(11)}</b>{b.slot.slice(0, 10) !== h && <small>{dataBR(b.slot.slice(0, 10))}</small>}</span>
+  // Uma linha por atendimento: hora, nome, o que é e onde (numa linha só). As ações ficam embaixo quando são duas
+  const Item = ({ b, acoes, embaixo, comData }) => <div className={'row fis-b' + (embaixo ? ' embaixo' : '')}>
+    <span className="fis-hora"><b>{b.slot.slice(11)}</b>{comData && <small>{dataBR(b.slot.slice(0, 10))}</small>}</span>
     <button className="grow txt" onClick={() => setAt(b)}>
       <b className="t">{b.name}{b.for_whom ? <small className="mute"> · para {b.for_whom}</small> : ''}</b>
-      <small className="mute">{svc(b.service)}{b.pkg ? ` · pacote${b.pkg.n ? ` ${b.pkg.n}/${b.pkg.sessions}` : ''}` : ''}</small>
-      {b.address && <small className="mute fis-end"><MapPin size={12} /> {b.address}</small>}
-      {b.notes && <small className="fis-nota">“{b.notes}”</small>}
+      <small className="mute um">{svc(b.service)}{b.pkg ? ` · pacote${b.pkg.n ? ` ${b.pkg.n}/${b.pkg.sessions}` : ''}` : ''}</small>
+      {b.address && <small className="mute fis-end um"><MapPin size={12} /> {b.address}</small>}
+      {b.notes && <small className="fis-nota um">“{b.notes}”</small>}
     </button>
-    <div className="fis-acts">{acoes}</div>
+    {acoes ? <div className="fis-acts">{acoes}</div> : <ChevronRight size={18} className="mute" style={{ alignSelf: 'center' }} />}
   </div>;
-  const AcoesDia = ({ b, dd }) => { const cob = dd === h && b.status === 'confirmado' ? cobrancaDoDia(b, svc(b.service)) : null; return <>
-    <a className="mini" href={wa(b.phone, MSG.lembrete(b, svc(b.service), h))} target="_blank" rel="noopener" aria-label="Lembrete no WhatsApp" onClick={() => { marcarLembrete(b.id); setTimeout(() => refazer(x => x + 1), 300); }}><MessageCircle size={15} /></a>
-    {cob && <a className="mini" href={wa(b.phone, cob.msg)} target="_blank" rel="noopener" aria-label={cob.rot === 'Pix' ? 'Mandar o Pix no WhatsApp' : 'Oferecer renovação no WhatsApp'}>{cob.rot === 'Pix' ? <Wallet size={15} /> : <Repeat size={15} />} {cob.rot}</a>}
-    {dd <= h && b.status === 'confirmado' && <button className="mini ok" onClick={() => setConcluir(b)}><Check size={15} /> Feito</button>}
-  </>; };
+  const Lembrar = ({ b }) => { const ok = lembreteEnviado(b.id); return <a className={'mini' + (ok ? '' : ' ok')} href={wa(b.phone, MSG.lembrete(b, svc(b.service), h))} target="_blank" rel="noopener"
+    onClick={() => { marcarLembrete(b.id); setTimeout(() => refazer(x => x + 1), 300); }}>{ok ? <><Check size={15} /> Lembrado</> : <><MessageCircle size={15} /> Lembrar</>}</a>; };
+  // Amanhã: lembrar. Hoje: Pix ou renovação (quando cabe) e Feito. Dias que já passaram: Feito
+  const acoesDia = (b, dd) => {
+    if (b.status !== 'confirmado') return null;
+    if (dd === amanha) return <Lembrar b={b} />;
+    if (dd > h) return null;
+    const cob = dd === h ? cobrancaDoDia(b, svc(b.service)) : null;
+    return <>{cob && <a className="mini" href={wa(b.phone, cob.msg)} target="_blank" rel="noopener" aria-label={cob.rot === 'Pix' ? 'Mandar o Pix no WhatsApp' : 'Oferecer renovação no WhatsApp'}>{cob.rot === 'Pix' ? <Wallet size={15} /> : <Repeat size={15} />} {cob.rot === 'Pix' ? 'Mandar Pix' : 'Renovar'}</a>}
+      <button className="mini ok" onClick={() => setConcluir(b)}><Check size={15} /> Feito</button></>;
+  };
+  const Linha = ({ b, dd }) => { const a = acoesDia(b, dd); return <Item b={b} acoes={a} embaixo={!!a && dd <= h} />; };
   const TituloDia = ({ dd }) => <h2 className="fis-h2"><span>{dd === h ? 'Hoje' : dd === amanha ? 'Amanhã' : diaLongo(dd)}{folgas.has(dd) && <span className="chip-s fis-folga">folga</span>}</span>
-    {dd === h && proxParada && <a className="mini" href={waze(proxParada.address)} target="_blank" rel="noopener" aria-label={`Ir com o Waze até ${proxParada.name}`}><Navigation size={14} /> Ir até {primeiro(proxParada.name)}</a>}</h2>;
+    {dd === amanha && lembrar.length > 0 && <small className="mute">{lembrados === lembrar.length ? 'Todos lembrados' : `Lembretes ${lembrados} de ${lembrar.length}`}</small>}</h2>;
 
   return <>
     <Abas itens={[['agenda', 'Agenda'], ['clientes', 'Clientes'], ['pacotes', 'Pacotes'], ['fin', 'Financeiro']]} valor={aba} mudar={setAba} />
     <div style={{ height: 12 }} />
 
     {aba === 'agenda' && <>
-      <div className="indicadores">
-        <div className="ind ind-fis"><span>Meu dia</span><b>{hojeL.length ? `${hojeL.length} atendimento${hojeL.length > 1 ? 's' : ''}` : 'Dia livre'}</b><small>{proxHoje ? `Próximo: ${proxHoje.slot.slice(11)} com ${primeiro(proxHoje.name)}` : hojeL.length ? 'Os de hoje já passaram' : 'Nada marcado para hoje'} · {semana} nos próximos 7 dias{pedidosUnicos.length ? ` · ${pedidosUnicos.length} pedido${pedidosUnicos.length > 1 ? 's' : ''} esperando resposta` : ''}</small></div>
-        <button className="ind" onClick={() => setAba('pacotes')}><span>Pacotes ativos</span><b>{d.resumo.active}</b><small>{d.resumo.expired ? `${d.resumo.expired} vencido${d.resumo.expired > 1 ? 's' : ''} com sessões` : d.resumo.endingSoon ? `${d.resumo.endingSoon} terminando em 7 dias` : 'Nenhum terminando'}</small></button>
-        <button className="ind" onClick={() => setAba('fin')}><span>A receber</span><b className={aReceber ? 'sol-t' : ''}>{brlCurto(aReceber)}</b><small>{d.fin ? (d.fin.meta ? `${d.fin.metaPct}% da meta do mês` : `${brlCurto(d.fin.received)} recebidos no mês`) : 'dos pacotes'}</small></button>
+      <div className="card fis-dia">
+        <span className="grow"><span>Meu dia</span><b>{hojeL.length ? `${hojeL.length} atendimento${hojeL.length > 1 ? 's' : ''}` : 'Dia livre'}</b>
+          <small>{proxHoje ? `Próximo: ${proxHoje.slot.slice(11)} com ${primeiro(proxHoje.name)}` : hojeL.length ? 'Os de hoje já passaram' : 'Nada marcado para hoje'} · {semana} nos próximos 7 dias</small></span>
+        {proxParada && <a className="btn" href={waze(proxParada.address)} target="_blank" rel="noopener" aria-label={`Ir com o Waze até ${proxParada.name}`}><Navigation size={18} /> Ir até {primeiro(proxParada.name)}</a>}
       </div>
       <div className="pills fis-vista">{[['lista', 'Lista', List], ['cal', 'Calendário', CalendarDays]].map(([k, t, I]) => <button key={k} className={'pill' + (vista === k ? ' on' : '')} onClick={() => setVista(k)}><I size={15} /> {t}</button>)}</div>
-      {pedidosUnicos.length > 0 && <><h2>Pedidos novos pelo site</h2><div className="card fis-pedidos">{pedidosUnicos.map(b => <Item key={b.id} b={b} embaixo acoes={<>
+      {pedidosUnicos.length > 0 && <><h2>Pedidos novos pelo site</h2><div className="card fis-pedidos">{pedidosUnicos.map(b => <Item key={b.id} b={b} comData embaixo acoes={<>
         <button className="mini ok" onClick={() => mudar(b, 'confirmado', wa(b.phone, MSG.confirmacao(b.pkg ? d.agenda.filter(x => x.pkg?.id === b.pkg.id) : [b], svc(b.service))))}><Check size={15} /> {b.pkg ? 'Aceitar pacote' : 'Confirmar'}</button>
         <button className="mini" onClick={() => mudar(b, 'recusado')}><X size={15} /> Recusar</button></>} />)}</div></>}
-      {lembrar.length > 0 && <><h2><Bell size={18} color="var(--fis)" style={{ verticalAlign: -2 }} /> Lembrar quem vem amanhã <small className="mute">{lembrados}/{lembrar.length}</small></h2><div className="card">{lembrar.map(b => { const ok = lembreteEnviado(b.id); return <Item key={b.id} b={b} acoes={
-        <a className={'mini' + (ok ? '' : ' ok')} href={wa(b.phone, MSG.lembrete(b, svc(b.service), h))} target="_blank" rel="noopener" onClick={() => { marcarLembrete(b.id); setTimeout(() => refazer(x => x + 1), 300); }}>{ok ? <><Check size={15} /> Enviado</> : <><MessageCircle size={15} /> Lembrar</>}</a>} />; })}</div></>}
-      {baixa.length > 0 && <><h2>Já aconteceram?</h2><div className="card">{baixa.map(b => <Item key={b.id} b={b} embaixo acoes={<>
+      {baixa.length > 0 && <><h2>Já aconteceram?</h2><div className="card">{baixa.map(b => <Item key={b.id} b={b} comData embaixo acoes={<>
         <button className="mini ok" onClick={() => setConcluir(b)}><Check size={15} /> Feito</button>
         <button className="mini" onClick={() => mudar(b, 'faltou')}><UserX size={15} /> Faltou</button>
         <button className="mini" onClick={() => mudar(b, 'cancelado', null, true)}>Desmarcou</button></>} />)}</div></>}
 
       {vista === 'lista' ? (Object.keys(porDia).length ? Object.entries(porDia).map(([dd, bs]) => <div key={dd}><TituloDia dd={dd} bs={bs} />
-        <div className="card">{bs.map(b => <Item key={b.id} b={b} acoes={<AcoesDia b={b} dd={dd} />} />)}</div></div>)
+        <div className="card">{bs.map(b => <Linha key={b.id} b={b} dd={dd} />)}</div></div>)
         : !pedidos.length && <div className="card"><Vazio icone={Clock} titulo="Agenda vazia" texto="Toque no + para agendar ou espere alguém marcar pelo site." /></div>)
       : <>
         <Calendario mes={mes} setMes={setMes} dia={dia} setDia={setDia} porDia={mesPorDia} folgas={folgas} />
         <TituloDia dd={dia} bs={(mesPorDia[dia] || []).filter(b => b.status === 'confirmado')} />
-        <div className="card">{(mesPorDia[dia] || []).length ? mesPorDia[dia].map(b => <Item key={b.id} b={b} acoes={b.status === 'concluido' ? <span className="fis-st" style={{ color: 'var(--ok)' }}>Feito</span> : b.status === 'faltou' ? <span className="fis-st neg">Faltou</span> : b.status === 'pendente' ? <span className="fis-st sol-t">Pedido</span> : <AcoesDia b={b} dd={dia} />} />)
+        <div className="card">{(mesPorDia[dia] || []).length ? mesPorDia[dia].map(b => b.status === 'confirmado' ? <Linha key={b.id} b={b} dd={dia} />
+          : <Item key={b.id} b={b} acoes={b.status === 'concluido' ? <span className="fis-st" style={{ color: 'var(--ok)' }}>Feito</span> : b.status === 'faltou' ? <span className="fis-st neg">Faltou</span> : <span className="fis-st sol-t">Pedido</span>} />)
           : <Vazio icone={CalendarDays} titulo={folgas.has(dia) ? 'Dia de folga' : 'Nada marcado'} texto={folgas.has(dia) ? 'O site não oferece este dia.' : 'Agende um atendimento ou marque folga.'} />}
           <div className="fis-pac-acts" style={{ marginTop: 10 }}>
             {dia >= h && <button className="mini ok" onClick={() => setNovo({ dia })}><Plus size={15} /> Agendar neste dia</button>}
@@ -209,7 +215,7 @@ function Painel({ ajustes, setAjustes }) {
       <details className="fis-folgas"><summary>Folgas marcadas ({d.folgas.length})</summary><Folgas d={d} recarregar={tudo} /></details>
     </>}
 
-    {aba === 'clientes' && <Clientes abrir={setCliente} nova={() => setNovo({})} versao={versao} />}
+    {aba === 'clientes' && <Clientes abrir={setCliente} versao={versao} />}
     {aba === 'pacotes' && <Pacotes d={d} svc={svc} recarregar={tudo} agendar={p => setNovo({ pacote: p })} renovar={p => setNovo({ cliente: { name: p.name, phone: p.phone, address: p.address }, servico: p.service, plano: p.sessions, preco: p.price })} />}
     {aba === 'fin' && <Financeiro svc={svc} abrirAjustes={() => setAjustes(true)} versao={versao} />}
 
@@ -227,7 +233,7 @@ const proxAniv = (c, h) => { const a = aniversario(c.birthday, h); return a && a
 const sumida = c => !c.nextSlot && !c.packagesActive && c.daysSince != null && c.daysSince >= 30;
 const FILTROS = [['todas', 'Todas', () => true], ['aniv', 'Aniversários', (c, h) => !!proxAniv(c, h)], ['sumidas', 'Sumidas', sumida], ['devendo', 'Com saldo', c => c.toReceive > 0]];
 
-function Clientes({ abrir, nova, versao }) {
+function Clientes({ abrir, versao }) {
   const [q, setQ] = useState(''); const [lista, setLista] = useState(null); const [filtro, setFiltro] = useState('todas');
   useEffect(() => { const t = setTimeout(() => fisio('clients?q=' + encodeURIComponent(q)).then(r => setLista(r.clients)).catch(() => setLista([])), q ? 250 : 0); return () => clearTimeout(t); }, [q, versao]);
   const h = hoje();
@@ -241,21 +247,20 @@ function Clientes({ abrir, nova, versao }) {
     if (filtro === 'aniv' && an) return { txt: an.dias === 0 ? `Faz ${an.idade} anos hoje!` : `Faz ${an.idade} anos em ${dataBR(an.dia)}${an.dias === 1 ? ' (amanhã)' : ''}`, msg: MSG.aniversario(c.name), rot: 'Parabéns' };
     if (filtro === 'sumidas') return { txt: `Última sessão há ${c.daysSince} dias · ${c.done} feita${c.done === 1 ? '' : 's'}`, msg: MSG.saudade(c.name), rot: 'Chamar' };
     if (filtro === 'devendo') return { txt: `${brl(c.toReceive)} em aberto`, msg: MSG.cobranca(c.name, 'dos seus atendimentos', brl(c.toReceive)), rot: 'Cobrar' };
-    return { txt: `${c.done} atendimento${c.done === 1 ? '' : 's'} feito${c.done === 1 ? '' : 's'}${c.missed ? ` · ${c.missed} falta${c.missed > 1 ? 's' : ''}` : ''}${c.nextSlot ? ` · próximo ${dataBR(c.nextSlot.slice(0, 10))} ${c.nextSlot.slice(11)}` : ''}${c.packagesActive ? ' · pacote ativo' : ''}` };
+    return { txt: [c.nextSlot ? `Próximo ${dataBR(c.nextSlot.slice(0, 10), { day: '2-digit', month: '2-digit' })} ${c.nextSlot.slice(11)}` : null, c.done ? `${c.done} sess${c.done === 1 ? 'ão' : 'ões'}` : 'Nova', c.missed ? `${c.missed} falta${c.missed > 1 ? 's' : ''}` : null, c.packagesActive ? 'pacote' : null].filter(Boolean).join(' · ') };
   };
   return <>
-    <div className="card add"><div className="add-l fis-busca"><Search size={18} className="mute" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar por nome, telefone ou endereço" aria-label="Buscar cliente" /></div></div>
+    <label className="busca"><Search size={18} /><input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Nome, telefone ou endereço" aria-label="Buscar cliente" /></label>
     <div className="pills scroll">{FILTROS.map(([k, t, f]) => { const n = k === 'todas' ? 0 : (lista || []).filter(c => f(c, h)).length; return <button key={k} className={'pill' + (filtro === k ? ' on' : '')} onClick={() => setFiltro(k)}>{t}{n ? ` (${n})` : ''}</button>; })}</div>
-    {filtro === 'todas' && <button className="btn grande leve" style={{ marginBottom: 12 }} onClick={nova}><Plus size={20} /> Nova cliente</button>}
     <div className="card">{lista == null ? <p className="mute" style={{ margin: 8 }}>Carregando…</p> : vis.length ? vis.map(c => { const l = linha(c), an = proxAniv(c, h); return <div key={c.key} className="row">
       <button className="grow txt fis-cli" onClick={() => abrir(c)}>
         <span className="av" style={{ width: 38, height: 38, background: 'var(--fis)', fontSize: 17 }}>{(c.name || '?')[0].toUpperCase()}</span>
-        <span className="grow"><b className="t">{c.name}{an && an.dias <= 7 && <Cake size={15} color="var(--fis)" style={{ marginLeft: 6, verticalAlign: -2 }} aria-label="Aniversário chegando" />}</b><small className="mute">{l.txt}</small></span>
+        <span className="grow"><b className="t">{c.name}{an && an.dias <= 7 && <Cake size={15} color="var(--fis)" style={{ marginLeft: 6, verticalAlign: -2 }} aria-label="Aniversário chegando" />}</b><small className="mute um">{l.txt}</small></span>
       </button>
       {l.msg ? <a className="mini ok" href={wa(c.phone, l.msg)} target="_blank" rel="noopener"><MessageCircle size={15} /> {l.rot}</a>
         : c.toReceive > 0 ? <span className="val sol-t">{brlCurto(c.toReceive)}</span> : <ChevronRight size={18} className="mute" />}</div>; })
       : <Vazio icone={Users} titulo={q ? 'Ninguém encontrado' : filtro === 'aniv' ? 'Nenhum aniversário nos próximos 30 dias' : filtro === 'sumidas' ? 'Ninguém sumido' : filtro === 'devendo' ? 'Ninguém com saldo em aberto' : 'Sem clientes ainda'}
-        texto={q ? 'Tente outro nome ou telefone.' : filtro === 'aniv' ? 'A data de nascimento entra pela anamnese da cliente.' : filtro === 'sumidas' ? 'Aparece aqui quem não vem há mais de 30 dias e não tem nada marcado.' : filtro === 'devendo' ? 'Tudo recebido.' : 'Toque em Nova cliente ou espere alguém marcar pelo site.'} />}</div>
+        texto={q ? 'Tente outro nome ou telefone.' : filtro === 'aniv' ? 'A data de nascimento entra pela anamnese da cliente.' : filtro === 'sumidas' ? 'Aparece aqui quem não vem há mais de 30 dias e não tem nada marcado.' : filtro === 'devendo' ? 'Tudo recebido.' : 'Toque no + para agendar a primeira ou espere alguém marcar pelo site.'} />}</div>
   </>;
 }
 
@@ -285,10 +290,8 @@ function FichaCliente({ c, svc, agendar, mudou, fechar, abrirAt }) {
     <p className="mute" style={{ margin: 0 }}>{fone(cli.phone)}{cli.address ? <> · <a href={waze(cli.address)} target="_blank" rel="noopener">{cli.address}</a></> : ''}{an ? ` · ${an.dias === 0 ? an.idade : an.idade - 1} anos` : ''}</p>
     {an && an.dias <= 7 && <a className="fis-alerta" href={wa(cli.phone, MSG.aniversario(cli.name))} target="_blank" rel="noopener"><Cake size={20} /> <span className="grow">{an.dias === 0 ? `Faz ${an.idade} anos hoje!` : `Faz ${an.idade} anos ${an.dias === 1 ? 'amanhã' : `em ${dataBR(an.dia)}`}`}</span><b>Mandar parabéns</b></a>}
     {dc && sumida(dc) && <a className="fis-alerta" href={wa(cli.phone, MSG.saudade(cli.name))} target="_blank" rel="noopener"><CalendarPlus size={20} /> <span className="grow">Não vem há {dc.daysSince} dias e não tem nada marcado</span><b>Chamar de volta</b></a>}
-    {dc && <div className="indicadores dois">
-      <div className="ind"><span>Atendimentos</span><b>{dc.done}</b><small>{dc.upcoming} marcado{dc.upcoming === 1 ? '' : 's'}{dc.missed ? ` · ${dc.missed} falta${dc.missed > 1 ? 's' : ''}` : ''}</small></div>
-      <div className="ind"><span>Já pagou</span><b>{brlCurto(dc.paidTotal)}</b><small className={dc.toReceive ? 'sol-t' : ''}>{dc.toReceive ? `${brl(dc.toReceive)} a receber` : 'nada em aberto'}</small></div>
-    </div>}
+    {dc && <Kpis itens={[{ t: 'Atendimentos', v: dc.done, s: `${dc.upcoming} marcado${dc.upcoming === 1 ? '' : 's'}${dc.missed ? ` · ${dc.missed} falta${dc.missed > 1 ? 's' : ''}` : ''}` },
+      { t: 'Já pagou', v: brlCurto(dc.paidTotal), s: dc.toReceive ? `${brlCurto(dc.toReceive)} a receber` : 'nada em aberto' }]} />}
     {d && !d.erro && <ResumoAnamnese a={d.anamnese} abrir={() => setAnam(true)} />}
     {proximas.length > 0 && <a className="btn leve grande" href={wa(cli.phone, MSG.proximas(cli.name, proximas, svc))} target="_blank" rel="noopener"><MessageCircle size={18} /> Enviar próximas sessões ({proximas.length})</a>}
     {nota !== null && <div className="campo"><label htmlFor="c_nota">Anotações (só a Gabi vê)</label><textarea id="c_nota" value={nota} placeholder="Cuidados, preferências, portaria, quem recebe…" onChange={e => setNota(e.target.value)} onBlur={() => nota !== (d?.notes ?? '') && salvarNota()} /></div>}
@@ -313,37 +316,86 @@ function Pacotes({ d, svc, recarregar, agendar, renovar }) {
   const h = hoje();
   // Renovação usa o preço atual da tabela (pacote com o mesmo número de sessões); sem tabela, o valor do pacote atual
   const precoRenovar = p => precoRenovacao(p.service, p.sessions, p.price);
-  const [filtro, setFiltro] = useState('geral'); const [preco, setPreco] = useState(null); const [pag, setPag] = useState(null);
-  const lista = useMemo(() => d.pacotes.filter(p => filtro === 'abertos' ? ['ativo', 'pendente'].includes(p.status) : filtro === 'renovar' ? paraRenovar(p) : filtro === 'receber' ? !p.paid && ['ativo', 'concluido'].includes(p.status) : ['concluido', 'cancelado', 'recusado'].includes(p.status)), [d, filtro]);
-  const nRenovar = d.pacotes.filter(paraRenovar).length, nReceber = d.pacotes.filter(p => !p.paid && ['ativo', 'concluido'].includes(p.status)).length;
+  const [filtro, setFiltro] = useState('abertos'); const [preco, setPreco] = useState(null); const [pag, setPag] = useState(null);
+  const [sel, setSel] = useState(null); const [ed, setEd] = useState(null); const [conf, setConf] = useState(false);
+  const abertos = d.pacotes.filter(p => ['ativo', 'pendente'].includes(p.status)).sort((a, b) => (b.status === 'pendente') - (a.status === 'pendente') || a.end_day.localeCompare(b.end_day));
+  const aReceber = d.pacotes.filter(p => !p.paid && ['ativo', 'concluido'].includes(p.status));
+  const renovarL = d.pacotes.filter(paraRenovar), encerrados = d.pacotes.filter(p => ['concluido', 'cancelado', 'recusado'].includes(p.status));
+  const lista = { abertos, receber: aReceber, renovar: renovarL, encerrados }[filtro];
+  const ativos = abertos.filter(p => p.status === 'ativo'), esperando = abertos.length - ativos.length;
+  const restantes = ativos.reduce((t, p) => t + restam(p), 0), semData = ativos.reduce((t, p) => t + faltamDe(p), 0);
+  const totalReceber = aReceber.reduce((t, p) => t + (p.balance ?? 0), 0), vencidos = ativos.filter(p => p.expired && restam(p) > 0).length;
   const patch = async (p, body, msg) => { try { await fisio('packages/' + p.id, { method: 'PATCH', body }); avisar(msg); recarregar(); } catch (e) { avisar(e.message); } };
-  const [ed, setEd] = useState(null); const [conf, setConf] = useState(false);
   const excluir = async p => { try { await fisio('packages/' + p.id, { method: 'DELETE' }); avisar('Pacote excluído com as sessões dele.'); setEd(null); recarregar(); } catch (e) { avisar(e.message); } };
   const receber = p => p.price == null ? setPreco(p) : setPag({ tipo: 'pacote', id: p.id, name: p.name, phone: p.phone, price: p.price, sessions: p.sessions });
+  const fazer = fn => () => { setSel(null); fn(); }; // fecha o detalhe antes de abrir a próxima tela
+  const venceu = p => p.status === 'ativo' && p.expired && restam(p) > 0;
+  const prazo15 = p => patch(p, { endDay: somaDias(h > p.end_day ? h : p.end_day, 15) }, 'Prazo estendido por 15 dias.');
+  const msgRenov = p => MSG.renovacao(p, svc(p.service), precoRenovar(p) != null ? brl(precoRenovar(p)) : '');
+  const msgCobrar = p => MSG.cobranca(p.name, oquePacote(p), brl(p.balance), { pago: p.paidAmount > 0 ? brl(p.paidAmount) : null, total: p.price != null ? brl(p.price) : null });
+  const info = p => {
+    if (p.status === 'pendente') return 'Pedido pelo site, esperando você aceitar';
+    if (p.status !== 'ativo') return `${p.status === 'concluido' ? 'Concluído' : STATUS[p.status]?.[0] || p.status} · ${dataBR(p.start_day)} a ${dataBR(p.end_day)}`;
+    const px = proximaDe(p), faltam = faltamDe(p);
+    return [px ? `Próxima: ${dataBR(px.slot.slice(0, 10), { weekday: 'short', day: 'numeric', month: 'short' })} ${px.slot.slice(11)}` : 'Sem próxima sessão marcada',
+      venceu(p) ? `venceu em ${dataBR(p.end_day)}` : p.daysLeft ? `termina em ${p.daysLeft} dia${p.daysLeft === 1 ? '' : 's'}` : 'termina hoje', faltam > 0 ? `${faltam} sem data` : null].filter(Boolean).join(' · ');
+  };
+  // Uma ação por pacote, a que importa agora (na aba A receber é receber, em Renovar é renovar)
+  const principal = p => {
+    const faltam = faltamDe(p);
+    const rec = !p.paid && ['ativo', 'concluido'].includes(p.status) && <button className="mini ok" onClick={() => receber(p)}><Wallet size={15} /> {p.price == null ? 'Definir valor' : `Receber ${brlCurto(p.balance)}`}</button>;
+    const ren = paraRenovar(p) && <a className="mini ok" href={wa(p.phone, msgRenov(p))} target="_blank" rel="noopener"><Repeat size={15} /> Oferecer renovação</a>;
+    if (filtro === 'receber' && rec) return rec;
+    if (filtro === 'renovar' && ren) return ren;
+    if (p.status === 'pendente') return <button className="mini ok" onClick={() => patch(p, { status: 'ativo' }, 'Pacote aceito!')}><Check size={15} /> Aceitar pacote</button>;
+    if (venceu(p)) return <button className="mini ok" onClick={() => prazo15(p)}><CalendarPlus size={15} /> +15 dias de prazo</button>;
+    if (faltam > 0 && p.status === 'ativo') return <button className="mini ok" onClick={() => agendar(p)}><CalendarDays size={15} /> Agendar {faltam === 1 ? 'a última' : `${faltam} sessões`}</button>;
+    return ren || rec || null;
+  };
+  const Cartao = ({ p }) => { const acao = principal(p);
+    return <div className="card fis-pac fis-pac-c" role="button" tabIndex={0} aria-label={`Pacote de ${p.name}`} onClick={() => setSel(p)} onKeyDown={e => e.key === 'Enter' && e.target === e.currentTarget && setSel(p)}>
+      <div className="fis-pac-top"><span className="grow"><b className="t">{p.name}</b><small className="mute um">{svc(p.service)}</small></span>
+        {p.status !== 'pendente' && <ChipPago p={p} onClick={e => { e.stopPropagation(); receber(p); }} />}</div>
+      <span className="fis-dash-bar"><Barra p={p.progress} cor="var(--fis)" /><small><b>{p.used ?? p.done}/{p.sessions}</b> {p.missed ? `(${p.missed} falta${p.missed > 1 ? 's' : ''})` : 'feitas'}</small></span>
+      <small className={'um ' + (venceu(p) ? 'neg' : p.status === 'ativo' && p.daysLeft <= 7 ? 'sol-t' : 'mute')}>{info(p)}</small>
+      <div className="fis-pac-rod">{acao ? <span onClick={e => e.stopPropagation()}>{acao}</span> : <span />}<ChevronRight size={18} className="mute" /></div>
+    </div>; };
+
   return <>
-    <div className="pills scroll">{[['geral', 'Visão geral'], ['abertos', 'Em andamento'], ['renovar', `Renovar${nRenovar ? ` (${nRenovar})` : ''}`], ['receber', `A receber${nReceber ? ` (${nReceber})` : ''}`], ['encerrados', 'Encerrados']].map(([k, t]) => <button key={k} className={'pill' + (filtro === k ? ' on' : '')} onClick={() => setFiltro(k)}>{t}</button>)}</div>
-    {filtro === 'geral' ? <DashPacotes d={d} svc={svc} ir={setFiltro} receber={receber} /> : lista.length ? lista.map(p => { const faltam = faltamDe(p), venceu = p.status === 'ativo' && p.expired && restam(p) > 0; return <div key={p.id} className="card fis-pac">
-      <div className="fis-pac-top"><span className="grow"><b className="t">{p.name}</b><small className="mute">{svc(p.service)} · {dataBR(p.start_day)} a {dataBR(p.end_day)}</small></span>
-        <span className="fis-st" style={{ color: venceu ? 'var(--erro)' : p.status === 'ativo' ? 'var(--fis)' : STATUS[p.status]?.[1] }}>{venceu ? 'Venceu' : p.status === 'ativo' ? 'Ativo' : p.status === 'concluido' ? 'Concluído' : STATUS[p.status]?.[0]}</span></div>
-      <Barra p={p.progress} cor="var(--fis)" />
-      <small className="mute">{p.done} de {p.sessions} feitas{p.missed ? ` · ${p.missed} falta${p.missed > 1 ? 's' : ''}` : ''} · {p.scheduled} marcada{p.scheduled === 1 ? '' : 's'}{faltam > 0 && ['ativo', 'pendente'].includes(p.status) ? ` · ${faltam} sem data` : ''}{p.status === 'ativo' && !venceu ? ` · ${p.daysLeft} dia${p.daysLeft === 1 ? '' : 's'} restante${p.daysLeft === 1 ? '' : 's'}` : ''}</small>
-      {venceu && <p className="fis-aviso" style={{ margin: 0 }}>O prazo acabou em {dataBR(p.end_day)} e ainda sobram {restam(p)} sessões.</p>}
-      {p.sessionsList?.length > 0 && <div className="fis-sessoes">{p.sessionsList.map(s => <span key={s.id} className={'chip-s st-' + s.status} title={STATUS[s.status]?.[0]}>{dataBR(s.slot.slice(0, 10), { day: '2-digit', month: '2-digit' })} {s.slot.slice(11)}</span>)}</div>}
-      <div className="fis-pac-acts">
-        {faltam > 0 && ['ativo', 'pendente'].includes(p.status) && <button className="mini ok" onClick={() => agendar(p)}><CalendarDays size={15} /> Agendar {faltam === 1 ? 'a última sessão' : `${faltam} sessões`}</button>}
-        {venceu && <button className="mini ok" onClick={() => patch(p, { endDay: somaDias(h > p.end_day ? h : p.end_day, 15) }, 'Prazo estendido por 15 dias.')}>+15 dias de prazo</button>}
-        {['ativo', 'concluido'].includes(p.status) && (p.paid ? <button className="mini ok" onClick={() => receber(p)}><Check size={15} /> Pago</button>
-          : <button className="mini ok" onClick={() => receber(p)}><Wallet size={15} /> {p.price == null ? 'Definir valor' : `Receber ${brlCurto(p.balance)}`}</button>)}
-        {p.price != null && <button className="mini" onClick={() => setPreco(p)}>{brl(p.price)}</button>}
-        {!p.paid && p.balance > 0 && ['ativo', 'concluido'].includes(p.status) && <a className="mini" href={wa(p.phone, MSG.cobranca(p.name, oquePacote(p), brl(p.balance), { pago: p.paidAmount > 0 ? brl(p.paidAmount) : null, total: p.price != null ? brl(p.price) : null }))} target="_blank" rel="noopener">Cobrar</a>}
-        {p.status === 'pendente' && <><button className="mini ok" onClick={() => patch(p, { status: 'ativo' }, 'Pacote aceito!')}><Check size={15} /> Aceitar</button><button className="mini" onClick={() => patch(p, { status: 'recusado' }, 'Pacote recusado.')}>Recusar</button></>}
-        {p.scheduled > 0 && <a className="mini" href={wa(p.phone, MSG.calendario(p, p.sessionsList, svc(p.service)))} target="_blank" rel="noopener"><MessageCircle size={15} /> Enviar datas</a>}
-        {paraRenovar(p) && <><a className="mini ok" href={wa(p.phone, MSG.renovacao(p, svc(p.service), precoRenovar(p) != null ? brl(precoRenovar(p)) : ''))} target="_blank" rel="noopener"><MessageCircle size={15} /> Oferecer renovação</a>
-          <button className="mini" onClick={() => renovar(p)}><Plus size={15} /> Agendar renovação</button></>}
-        <a className="mini" href={wa(p.phone)} target="_blank" rel="noopener" aria-label="WhatsApp"><MessageCircle size={15} /></a>
-        <button className="mini" onClick={() => { setConf(false); setEd(p); }} aria-label="Editar pacote"><Pencil size={15} /></button>
-      </div>
-    </div>; }) : <div className="card"><Vazio icone={Package} titulo="Nada por aqui" texto={filtro === 'receber' ? 'Nenhum pacote esperando pagamento.' : filtro === 'renovar' ? 'Nenhum pacote perto do fim.' : 'Crie um pacote pelo + ou espere alguém contratar pelo site.'} /></div>}
+    <Kpis itens={[
+      { t: 'Em andamento', v: abertos.length, s: esperando ? `${esperando} a aceitar` : `${restantes} por fazer`, on: filtro === 'abertos', onClick: () => setFiltro('abertos') },
+      { t: 'A receber', v: brlCurto(totalReceber), cls: totalReceber ? 'sol-t' : '', s: `${aReceber.length} pacote${aReceber.length === 1 ? '' : 's'}`, on: filtro === 'receber', onClick: () => setFiltro('receber') },
+      { t: 'Renovar', v: renovarL.length, s: vencidos ? `${vencidos} vencido${vencidos > 1 ? 's' : ''}` : 'perto do fim', on: filtro === 'renovar', onClick: () => setFiltro('renovar') }]} />
+    {filtro === 'encerrados' && <h2>Encerrados</h2>}
+    {filtro === 'abertos' && semData > 0 && <p className="dica-l">{semData} sess{semData === 1 ? 'ão' : 'ões'} de pacote ainda sem data</p>}
+    {lista.length ? lista.map(p => <Cartao key={p.id} p={p} />) : <div className="card"><Vazio icone={Package} titulo="Nada por aqui" texto={filtro === 'receber' ? 'Nenhum pacote esperando pagamento.' : filtro === 'renovar' ? 'Nenhum pacote perto do fim.' : filtro === 'encerrados' ? 'Nenhum pacote encerrado ainda.' : 'Crie um pacote pelo + ou espere alguém contratar pelo site.'} /></div>}
+    {encerrados.length > 0 && <button className="link-btn" onClick={() => setFiltro(filtro === 'encerrados' ? 'abertos' : 'encerrados')}>{filtro === 'encerrados' ? 'Voltar para os em andamento' : `Ver encerrados (${encerrados.length})`}</button>}
+
+    <Sheet aberto={!!sel} fechar={() => setSel(null)} titulo={sel ? `Pacote de ${primeiro(sel.name)}` : ''}>{sel && (() => {
+      const p = d.pacotes.find(x => x.id === sel.id) || sel, faltam = faltamDe(p), aberto = ['ativo', 'pendente'].includes(p.status), pr = precoRenovar(p);
+      return <div className="form pilha">
+        <div className="fis-at-top"><span className="fis-st" style={{ color: venceu(p) ? 'var(--erro)' : p.status === 'ativo' ? 'var(--fis)' : STATUS[p.status]?.[1] }}>{venceu(p) ? 'Venceu' : p.status === 'ativo' ? 'Ativo' : p.status === 'concluido' ? 'Concluído' : STATUS[p.status]?.[0]}</span>
+          <b className="obj-n">{svc(p.service)} · {p.sessions} sessões</b>
+          <small className="mute">{dataBR(p.start_day)} a {dataBR(p.end_day)}{p.status === 'ativo' && !venceu(p) ? ` · ${p.daysLeft} dia${p.daysLeft === 1 ? '' : 's'} restante${p.daysLeft === 1 ? '' : 's'}` : ''}</small></div>
+        <span className="fis-dash-bar"><Barra p={p.progress} cor="var(--fis)" /><small><b>{p.used ?? p.done}/{p.sessions}</b></small></span>
+        <small className="mute" style={{ marginTop: -10 }}>{p.done} feita{p.done === 1 ? '' : 's'}{p.missed ? ` · ${p.missed} falta${p.missed > 1 ? 's' : ''}` : ''} · {p.scheduled} marcada{p.scheduled === 1 ? '' : 's'}{faltam > 0 && aberto ? ` · ${faltam} sem data` : ''}</small>
+        {venceu(p) && <p className="fis-aviso" style={{ margin: 0 }}>O prazo acabou em {dataBR(p.end_day)} e ainda sobram {restam(p)} sessões.</p>}
+        {p.sessionsList?.length > 0 && <div className="fis-sessoes">{p.sessionsList.map(x => <span key={x.id} className={'chip-s st-' + x.status} title={STATUS[x.status]?.[0]}>{dataBR(x.slot.slice(0, 10), { day: '2-digit', month: '2-digit' })} {x.slot.slice(11)}</span>)}</div>}
+        {['ativo', 'concluido'].includes(p.status) && <div className="fis-pay-linha"><Wallet size={18} /><span className="grow">{p.price == null ? 'Sem valor definido' : `${brl(p.price)}${p.paidAmount > 0 && !p.paid ? ` · já pagou ${brlCurto(p.paidAmount)}` : ''}`}</span>
+          {p.paid ? <span className="fis-pago ok"><Check size={12} /> Pago</span> : <button type="button" className="mini ok" onClick={fazer(() => receber(p))}>{p.price == null ? 'Definir valor' : `Receber ${brlCurto(p.balance)}`}</button>}</div>}
+        <div className="lista-acoes">
+          {p.status === 'pendente' && <><button type="button" onClick={fazer(() => patch(p, { status: 'ativo' }, 'Pacote aceito!'))}><Check size={18} /> Aceitar pacote</button>
+            <button type="button" className="del-t" onClick={fazer(() => patch(p, { status: 'recusado' }, 'Pacote recusado.'))}><X size={18} /> Recusar pacote</button></>}
+          {faltam > 0 && aberto && <button type="button" onClick={fazer(() => agendar(p))}><CalendarDays size={18} /> Agendar {faltam === 1 ? 'a última sessão' : `as ${faltam} sessões que faltam`}</button>}
+          {venceu(p) && <button type="button" onClick={fazer(() => prazo15(p))}><CalendarPlus size={18} /> Dar mais 15 dias de prazo</button>}
+          {!p.paid && p.balance > 0 && ['ativo', 'concluido'].includes(p.status) && <a href={wa(p.phone, msgCobrar(p))} target="_blank" rel="noopener"><Wallet size={18} /> Mandar o Pix no WhatsApp <small>{brlCurto(p.balance)}</small></a>}
+          {p.scheduled > 0 && <a href={wa(p.phone, MSG.calendario(p, p.sessionsList, svc(p.service)))} target="_blank" rel="noopener"><CalendarClock size={18} /> Enviar as datas das sessões</a>}
+          {paraRenovar(p) && <><a href={wa(p.phone, msgRenov(p))} target="_blank" rel="noopener"><Repeat size={18} /> Oferecer a renovação {pr != null && <small>{brlCurto(pr)}</small>}</a>
+            <button type="button" onClick={fazer(() => renovar(p))}><Plus size={18} /> Agendar a renovação</button></>}
+          <a href={wa(p.phone)} target="_blank" rel="noopener"><MessageCircle size={18} /> Conversar no WhatsApp</a>
+          <button type="button" onClick={fazer(() => { setConf(false); setEd(p); })}><Pencil size={18} /> Editar pacote <small>sessões, prazo e valor</small></button>
+        </div>
+      </div>; })()}</Sheet>
     <Sheet aberto={!!ed} fechar={() => setEd(null)} titulo="Editar pacote">{ed && <>
       <Formulario campos={[{ k: 'sessions', label: 'Quantidade de sessões', tipo: 'number', req: true }, { k: 'service', label: 'Atendimento', tipo: 'select', opts: Object.entries(d.servicos) }, { k: 'end_day', label: 'Vale até', tipo: 'date', req: true }, { k: 'price', label: 'Valor total (R$)', tipo: 'money' }]}
         inicial={{ ...ed, id: ed.id }} salvar={v => { const p = ed; setEd(null); patch(p, { sessions: v.sessions, service: v.service, endDay: v.end_day, price: v.price || null }, 'Pacote atualizado.'); }} />
@@ -355,42 +407,8 @@ function Pacotes({ d, svc, recarregar, agendar, renovar }) {
   </>;
 }
 
-// Visão geral dos pacotes: números do momento, sessões das próximas semanas e cada pacote ativo
-function DashPacotes({ d, svc, ir, receber }) {
-  const h = hoje();
-  const ativos = d.pacotes.filter(p => p.status === 'ativo').sort((a, b) => a.end_day.localeCompare(b.end_day));
-  const pend = d.pacotes.filter(p => p.status === 'pendente');
-  const restantes = ativos.reduce((t, p) => t + restam(p), 0), semData = ativos.reduce((t, p) => t + faltamDe(p), 0);
-  const aReceber = d.pacotes.filter(p => !p.paid && ['ativo', 'concluido'].includes(p.status));
-  const totalReceber = aReceber.reduce((t, p) => t + (p.balance ?? 0), 0), fim7 = ativos.filter(p => p.daysLeft <= 7 && !p.expired).length, renovar = d.pacotes.filter(paraRenovar).length;
-  const vencidos = ativos.filter(p => p.expired && restam(p) > 0).length;
-  const semanas = Array.from({ length: 4 }, (_, i) => { const ini = somaDias(h, i * 7), fim = somaDias(h, i * 7 + 6);
-    return { ini, fim, n: ativos.reduce((t, p) => t + (p.sessionsList || []).filter(x => x.status === 'confirmado' && x.slot.slice(0, 10) >= ini && x.slot.slice(0, 10) <= fim).length, 0) }; });
-  const maxS = Math.max(1, ...semanas.map(x => x.n));
-  const proxima = p => (p.sessionsList || []).filter(x => x.status === 'confirmado' && x.slot.slice(0, 10) >= h).sort((a, b) => a.slot.localeCompare(b.slot))[0];
-  return <>
-    <div className="indicadores">
-      <div className="ind ind-fis"><span>Pacotes ativos</span><b>{ativos.length}</b><small>{restantes} sessões por fazer{semData ? ` · ${semData} ainda sem data` : ' · todas com data'}{pend.length ? ` · ${pend.length} esperando aceite` : ''}</small></div>
-      <button className="ind" onClick={() => ir('receber')}><span>A receber</span><b className={totalReceber ? 'sol-t' : ''}>{brlCurto(totalReceber)}</b><small>{aReceber.length} pacote{aReceber.length === 1 ? '' : 's'} sem pagamento completo</small></button>
-      <button className="ind" onClick={() => ir('renovar')}><span>Para renovar</span><b>{renovar}</b><small>{vencidos ? `${vencidos} vencido${vencidos > 1 ? 's' : ''} · ` : ''}{fim7} terminando em 7 dias</small></button>
-    </div>
-    <h2>Sessões de pacote nas próximas semanas</h2>
-    <div className="card fis-semanas" role="img" aria-label={semanas.map(x => `${dataBR(x.ini)} a ${dataBR(x.fim)}: ${x.n} sessões`).join('; ')}>
-      {semanas.map((x, i) => <div key={x.ini} className="fis-sem" title={`${dataBR(x.ini)} a ${dataBR(x.fim)}: ${x.n} sessão(ões)`}>
-        <b>{x.n}</b><span className="fis-sem-b"><i style={{ height: `${x.n / maxS * 100}%` }} /></span><small>{i === 0 ? 'Esta semana' : dataBR(x.ini, { day: '2-digit', month: '2-digit' })}</small></div>)}
-    </div>
-    <h2>Pacotes ativos</h2>
-    {ativos.length ? <div className="card">{ativos.map(p => { const px = proxima(p), faltam = faltamDe(p), venceu = p.expired && restam(p) > 0; return <div key={p.id} className="row fis-dash-row">
-      <span className="grow">
-        <span className="meta-r"><b className="t">{p.name}</b><ChipPago p={p} onClick={() => receber(p)} /></span>
-        <small className="mute">{svc(p.service)}</small>
-        <span className="fis-dash-bar"><Barra p={p.progress} cor="var(--fis)" /><small><b>{p.used ?? p.done}/{p.sessions}</b> {p.missed ? `(${p.missed} falta${p.missed > 1 ? 's' : ''})` : 'feitas'}</small></span>
-        <small className={venceu ? 'neg' : p.daysLeft <= 7 ? 'sol-t' : 'mute'}>{px ? `Próxima: ${dataBR(px.slot.slice(0, 10), { weekday: 'short', day: 'numeric', month: 'short' })} ${px.slot.slice(11)}` : 'Sem próxima sessão marcada'} · {venceu ? `venceu em ${dataBR(p.end_day)}` : p.daysLeft ? `termina em ${p.daysLeft} dia${p.daysLeft === 1 ? '' : 's'}` : 'termina hoje'}{faltam > 0 ? ` · ${faltam} sem data` : ''}</small>
-      </span></div>; })}</div>
-      : <div className="card"><Vazio icone={Package} titulo="Nenhum pacote ativo" texto="Crie um pacote pelo + na aba Agenda." /></div>}
-    <p className="mute" style={{ fontSize: 13, margin: '0 4px 12px' }}>Toque em "Em andamento" para agendar sessões, editar ou cobrar cada pacote. Toque no valor para registrar um pagamento.</p>
-  </>;
-}
+// Próxima sessão marcada de um pacote
+const proximaDe = p => (p.sessionsList || []).filter(x => x.status === 'confirmado' && x.slot.slice(0, 10) >= hoje()).sort((a, b) => a.slot.localeCompare(b.slot))[0];
 
 function Folgas({ d, recarregar }) {
   const { avisar } = useApp();

@@ -7,39 +7,64 @@ import { CAT_COMPRAS } from '../util.js';
 const F_ITEM = [{ k: 'nome', label: 'Item', req: true }, { k: 'qtd', label: 'Quantidade', ph: 'Ex.: 2 pacotes' }, { k: 'categoria', label: 'Seção', tipo: 'select', opts: CAT_COMPRAS }];
 const norm = s => s.trim().toLowerCase();
 
-export default function Compras() {
-  const { t, criar, editar, remover, avisar } = useApp();
-  const [nome, setNome] = useState(''); const [cat, setCat] = useState('Mercado');
-  const [form, setForm] = useState(null); const [editDesp, setEditDesp] = useState(false);
-  const pend = t.compras.filter(c => !c.feito), carrinho = t.compras.filter(c => c.feito);
+// Põe na lista e guarda nos itens frequentes. Usado aqui e no atalho "Compra" da tela inicial
+export function useCompras() {
+  const { t, criar, avisar } = useApp();
+  const pend = t.compras.filter(c => !c.feito);
   const naLista = new Set(pend.map(c => norm(c.nome)));
   const acabou = t.despensa.filter(d => !naLista.has(norm(d.nome))).sort((a, b) => a.nome.localeCompare(b.nome));
-
   const adicionar = (n, c) => {
-    n = n.trim(); if (!n) return;
-    if (naLista.has(norm(n))) return avisar(`${n} já está na lista`);
+    n = n.trim(); if (!n) return false;
+    if (naLista.has(norm(n))) { avisar(`${n} já está na lista`); return false; }
     criar('compras', { nome: n, categoria: c, feito: false });
     if (!t.despensa.some(d => norm(d.nome) === norm(n))) criar('despensa', { nome: n, categoria: c });
+    return true;
   };
-  const enviar = e => { e.preventDefault(); adicionar(nome, cat); setNome(''); };
+  return { pend, acabou, adicionar };
+}
+
+export function AddCompra({ rapido }) {
+  const { avisar } = useApp();
+  const { adicionar } = useCompras();
+  const [nome, setNome] = useState(''); const [cat, setCat] = useState('Mercado');
+  const enviar = e => { e.preventDefault(); const n = nome.trim(); if (adicionar(n, cat)) { setNome(''); if (rapido) avisar(`${n} na lista`); } };
+  return <form className="card add" onSubmit={enviar}>
+    <div className="add-l"><input value={nome} onChange={e => setNome(e.target.value)} placeholder="O que está faltando?" aria-label="Novo item" enterKeyHint="done" autoFocus={rapido} /><button className="btn" aria-label="Adicionar"><Plus /></button></div>
+    <div className="pills scroll compacta">{CAT_COMPRAS.map(c => <button type="button" key={c} className={'pill' + (c === cat ? ' on' : '')} onClick={() => setCat(c)}>{c}</button>)}</div>
+  </form>;
+}
+
+// Itens que já foram comprados antes: um toque devolve para a lista
+export function Acabou({ editavel }) {
+  const { remover, avisar } = useApp();
+  const { acabou, adicionar } = useCompras();
+  const [ed, setEd] = useState(false);
+  if (!acabou.length) return null;
+  return <>
+    <h2 className="h2-acao"><span><PackageOpen size={20} /> Acabou alguma coisa?</span>{editavel && <button className="mini" onClick={() => setEd(!ed)}>{ed ? 'Pronto' : <><Pencil size={14} /> Editar</>}</button>}</h2>
+    <p className="mute dica">{ed ? 'Toque para tirar dos itens frequentes.' : 'Um toque coloca de volta na lista.'}</p>
+    <div className="acabou">{acabou.map(d => <button key={d.id} className={'chip-a' + (ed ? ' rem' : '')} onClick={() => ed ? remover('despensa', d) : adicionar(d.nome, d.categoria) && avisar(`${d.nome} voltou para a lista`)}>{ed ? <Trash2 size={14} /> : <Plus size={14} />} {d.nome}</button>)}</div>
+  </>;
+}
+
+export default function Compras() {
+  const { t, criar, editar, remover, avisar } = useApp();
+  const { pend } = useCompras();
+  const [form, setForm] = useState(null);
+  const carrinho = t.compras.filter(c => c.feito);
   const limpar = () => { const it = [...carrinho]; it.forEach(i => remover('compras', i, true)); avisar(`${it.length} ite${it.length > 1 ? 'ns' : 'm'} tirado${it.length > 1 ? 's' : ''} da lista`, () => it.forEach(({ id, household_id, created_at, updated_at, ...r }) => criar('compras', r))); };
   const grupos = CAT_COMPRAS.map(c => [c, pend.filter(i => (i.categoria || 'Outros') === c)]).filter(g => g[1].length);
 
   return <>
     <header className="topo"><h1>Lista de compras</h1><span className="contador">{pend.length}</span></header>
-    <form className="card add" onSubmit={enviar}>
-      <div className="add-l"><input value={nome} onChange={e => setNome(e.target.value)} placeholder="O que está faltando?" aria-label="Novo item" enterKeyHint="done" /><button className="btn" aria-label="Adicionar"><Plus /></button></div>
-      <div className="pills scroll">{CAT_COMPRAS.map(c => <button type="button" key={c} className={'pill' + (c === cat ? ' on' : '')} onClick={() => setCat(c)}>{c}</button>)}</div>
-    </form>
+    <AddCompra />
+    <Acabou editavel />
 
-    {acabou.length > 0 && <><h2 className="h2-acao"><span><PackageOpen size={20} /> Acabou alguma coisa?</span><button className="mini" onClick={() => setEditDesp(!editDesp)}>{editDesp ? 'Pronto' : <><Pencil size={14} /> Editar</>}</button></h2>
-      <p className="mute dica">{editDesp ? 'Toque para tirar dos itens frequentes.' : 'Um toque coloca de volta na lista.'}</p>
-      <div className="acabou">{acabou.map(d => <button key={d.id} className={'chip-a' + (editDesp ? ' rem' : '')} onClick={() => editDesp ? remover('despensa', d) : (adicionar(d.nome, d.categoria), avisar(`${d.nome} voltou para a lista`))}>{editDesp ? <Trash2 size={14} /> : <Plus size={14} />} {d.nome}</button>)}</div></>}
-
-    {grupos.length ? grupos.map(([c, itens]) => <div key={c}><h2>{c} <span className="mute">{itens.length}</span></h2>
-      <div className="card">{itens.map(i => <div key={i.id} className="row">
+    <h2>Para comprar</h2>
+    {grupos.length ? <div className="card">{grupos.map(([c, itens]) => <div key={c} className="grupo"><div className="grupo-t">{c}<span>{itens.length}</span></div>
+      {itens.map(i => <div key={i.id} className="row">
         <Check2 on={false} onClick={() => editar('compras', i.id, { feito: true })} label={'Peguei ' + i.nome} cor="var(--com)" />
-        <button className="grow txt" onClick={() => setForm(i)}><b className="t">{i.nome}</b>{i.qtd && <small className="mute">{i.qtd}</small>}</button></div>)}</div></div>)
+        <button className="grow txt" onClick={() => setForm(i)}><b className="t">{i.nome}</b>{i.qtd && <small className="mute">{i.qtd}</small>}</button></div>)}</div>)}</div>
       : <div className="card"><Vazio icone={ShoppingBasket} titulo="Lista zerada" texto="Escreva acima ou toque num item frequente quando algo acabar." /></div>}
 
     {carrinho.length > 0 && <><h2 className="h2-acao">No carrinho <button className="mini" onClick={limpar}><Trash2 size={14} /> Limpar</button></h2>

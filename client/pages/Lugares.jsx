@@ -32,10 +32,10 @@ export default function Lugares() {
           : <button className="btn leve" onClick={() => editar('lugares', l.id, { status: 'quero' })}><Heart size={16} /> Voltar</button>}</div></div>; };
 
   return <>
-    <header className="topo"><div><a href="#/mais" className="voltar"><ArrowLeft size={18} /> Mais</a><h1>Lugares</h1></div></header>
+    <header className="topo"><div><a href="#/mais" className="voltar"><ArrowLeft size={18} /> Mais</a><h1>Lugares</h1></div>
+      {st === 'quero' && L.length > 1 && <button className="mini sortear-m" onClick={sortear}><Shuffle size={15} /> {s ? 'Sortear outro' : 'Sortear'}</button>}</header>
     <Abas itens={[['quero', 'Queremos ir'], ['fomos', 'Já fomos']]} valor={st} mudar={v => { setSt(v); setSorteado(null); }} />
     <div className="pills scroll">{[['todos', 'Todos'], ...CAT_LUGARES.map(c => [c.id, c.nome])].map(([k, n]) => <button key={k} className={'pill' + (cat === k ? ' on' : '')} onClick={() => { setCat(k); setSorteado(null); }}>{n} <span className="mute">{k === 'todos' ? '' : t.lugares.filter(l => l.categoria === k && (st === 'fomos') === (l.status === 'fomos')).length || ''}</span></button>)}</div>
-    {st === 'quero' && L.length > 1 && <button className="btn grande sortear" onClick={sortear}><Shuffle size={20} /> Sem ideia? Sorteia um</button>}
     {s && <Card l={s} destaque />}
     {L.filter(l => l.id !== sorteado).map(l => <Card key={l.id} l={l} />)}
     {!L.length && <div className="card"><Vazio icone={MapPin} titulo={st === 'fomos' ? 'Nenhum lugar visitado aqui' : 'Nada salvo aqui ainda'} texto="Viu um restaurante, bar ou passeio no Instagram? Salve com o +." /></div>}

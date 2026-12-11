@@ -13,6 +13,9 @@ export function Sheet({ aberto, fechar, titulo, children }) {
     </div></div>;
 }
 
+// Nas listas só aparece a bolinha quando é de alguém; o que é "dos dois" fica sem marca
+export const AvatarSe = ({ m, size }) => m ? <Avatar m={m} size={size} /> : null;
+
 export function Avatar({ m, size = 28 }) {
   if (!m) return <span className="av" title="Os dois" style={{ width: size, height: size, background: 'linear-gradient(135deg,#ff6b4a,#ff4fa3)' }}><Heart size={size * .5} fill="#fff" strokeWidth={0} /></span>;
   return <span className="av" title={m.nome} style={{ width: size, height: size, background: m.cor, fontSize: size * .45 }}>{m.nome[0]?.toUpperCase()}</span>;
@@ -75,3 +78,9 @@ export function Rosca({ dados, total, centro, sub }) {
       strokeDasharray={`${f * C} ${C}`} strokeDashoffset={-acc * C} transform="rotate(-90 70 70)" />; acc += f; return el; })}
   </svg><div className="rosca-c"><b>{centro}</b><span>{sub}</span></div></div>;
 }
+
+// Faixa de números lado a lado (2 ou 3). Com onClick vira filtro: o escolhido fica marcado
+export const Kpis = ({ itens, cor }) => <div className="kpis" style={cor ? { '--k': cor } : null}>{itens.filter(Boolean).map((x, i) => {
+  const T = x.onClick ? 'button' : 'div';
+  return <T key={i} className={'kpi' + (x.on ? ' on' : '')} onClick={x.onClick} aria-pressed={x.onClick ? !!x.on : undefined}>
+    <small>{x.t}</small><b className={x.cls || undefined}>{x.v}</b>{x.s && <span>{x.s}</span>}</T>; })}</div>;

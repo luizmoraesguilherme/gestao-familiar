@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, MessageCircle, Plus, Receipt, Target, Trash2, Wallet } from 'lucide-react';
 import { useApp } from '../store.jsx';
-import { Barra, Formulario, Sheet, Vazio } from '../ui.jsx';
+import { Barra, Formulario, Kpis, Sheet, Vazio } from '../ui.jsx';
 import { brl, brlCurto, dataBR, hoje, nomeMes, somaMes, ym } from '../util.js';
 import { fisio, wa, MSG, METODOS, nomeMetodo, oquePacote, oqueAvulso, primeiro } from './fisio-util.js';
 import { Pagamento } from './FisioPagamento.jsx';
@@ -48,25 +48,31 @@ export function Financeiro({ svc, abrirAjustes, versao }) {
           : <button type="button" className="mini" onClick={abrirAjustes}><Target size={14} /> Definir uma meta por mês</button>}
         {f.isCurrent && (f.scheduledValue > 0 || f.toReceive > 0) && <small>Pode entrar ainda: {f.scheduledValue > 0 ? `${brlCurto(f.scheduledValue)} de avulsos marcados` : ''}{f.scheduledValue > 0 && f.toReceive > 0 ? ' + ' : ''}{f.toReceive > 0 ? `${brlCurto(f.toReceive)} a receber` : ''}</small>}
       </div>
-      <div className="indicadores">
-        <div className="ind"><span>Gastos</span><b>{brlCurto(f.expenses)}</b><small>{gastos.length} lançamento{gastos.length === 1 ? '' : 's'}</small></div>
-        <div className="ind"><span>Sobrou</span><b className={f.profit < 0 ? 'neg' : ''}>{brlCurto(f.profit)}</b><small>recebido menos gastos</small></div>
-        <button className="ind" onClick={() => document.getElementById('fin-receber')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><span>A receber</span><b className={f.toReceive ? 'sol-t' : ''}>{brlCurto(f.toReceive)}</b><small>{f.toReceiveList.length ? `${f.toReceiveList.length} em aberto` : 'nada pendente'}</small></button>
-        <div className="ind"><span>Sessões feitas</span><b>{f.sessionsDone}</b><small>{f.missed ? `${f.missed} falta${f.missed > 1 ? 's' : ''} (${f.missRate}%)` : 'nenhuma falta'}{f.canceled ? ` · ${f.canceled} desmarcada${f.canceled > 1 ? 's' : ''}` : ''}</small></div>
-        <div className="ind largo"><span>Valor médio por sessão</span><b>{f.ticket != null ? brlCurto(f.ticket) : '—'}</b><small>{f.produced ? `${brlCurto(f.produced)} em atendimentos feitos` : 'sem sessões com valor'}</small></div>
-      </div>
+      <Kpis itens={[{ t: 'Gastos', v: brlCurto(f.expenses), s: `${gastos.length} lançamento${gastos.length === 1 ? '' : 's'}` },
+        { t: 'Sobrou', v: brlCurto(f.profit), cls: f.profit < 0 ? 'neg' : '', s: 'depois dos gastos' },
+        { t: 'A receber', v: brlCurto(f.toReceive), cls: f.toReceive ? 'sol-t' : '', s: f.toReceiveList.length ? `${f.toReceiveList.length} em aberto` : 'nada pendente', onClick: () => document.getElementById('fin-receber')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }]} />
+      <p className="dica-l">{f.sessionsDone} sess{f.sessionsDone === 1 ? 'ão feita' : 'ões feitas'}{f.missed ? ` · ${f.missed} falta${f.missed > 1 ? 's' : ''} (${f.missRate}%)` : ''}{f.canceled ? ` · ${f.canceled} desmarcada${f.canceled > 1 ? 's' : ''}` : ''}{f.ticket != null ? ` · valor médio ${brlCurto(f.ticket)}` : ''}</p>
       {f.noPrice > 0 && <p className="fis-aviso">{f.noPrice} atendimento{f.noPrice > 1 ? 's' : ''} ou pacote{f.noPrice > 1 ? 's' : ''} sem valor definido. Abra pela Agenda ou pela aba Pacotes para colocar o valor.</p>}
-
-      {metodos.length > 0 && <><h2>Como entrou</h2><div className="card">{metodos.map(([k, t, v]) => <div key={k} className="row fis-col">
-        <span className="meta-r"><b className="t">{t}</b><span className="val">{brl(v)}</span></span><Barra p={v / f.received * 100} cor={COR_METODO[k]} /></div>)}</div></>}
 
       <h2 id="fin-receber">A receber</h2>
       <div className="card">{f.toReceiveList.length ? f.toReceiveList.map(x => <div key={x.kind + x.id} className="row fis-rec">
         <span className="meta-r"><b className="t">{x.name}</b><span className="val sol-t">{brl(x.balance)}</span></span>
         <small className="mute">{x.kind === 'pacote' ? `Pacote de ${x.sessions} sessões · ${svc(x.service)}` : `Atendimento de ${dataBR(x.day)} · ${svc(x.service)}`}{x.paid ? ` · já pagou ${brlCurto(x.paid)}` : ''}</small>
         <span className="fis-pac-acts"><button className="mini ok" onClick={() => setPag({ tipo: x.kind, id: x.id, name: x.name, phone: x.phone, price: x.price, sessions: x.sessions, slot: x.slot })}><Wallet size={15} /> Receber</button>
-          <a className="mini" href={wa(x.phone, MSG.cobranca(x.name, x.kind === 'pacote' ? oquePacote(x) : oqueAvulso(x), brl(x.balance), { pago: x.paid > 0 ? brl(x.paid) : null, total: x.price != null ? brl(x.price) : null }))} target="_blank" rel="noopener"><MessageCircle size={15} /> Cobrar {primeiro(x.name)}</a></span></div>)
+          <a className="mini" href={wa(x.phone, MSG.cobranca(x.name, x.kind === 'pacote' ? oquePacote(x) : oqueAvulso(x), brl(x.balance), { pago: x.paid > 0 ? brl(x.paid) : null, total: x.price != null ? brl(x.price) : null }))} target="_blank" rel="noopener"><MessageCircle size={15} /> Mandar Pix</a></span></div>)
         : <Vazio icone={Wallet} titulo="Nada para receber" texto="Todo atendimento feito e todo pacote ativo está pago." />}</div>
+
+      <h2 className="h2-acao">Gastos do trabalho <button className="mini" onClick={() => setNovo(true)}><Plus size={14} /> Gasto</button></h2>
+      <div className="card">{gastos.length ? gastos.map(g => <div key={g.id} className="row"><Receipt size={20} color="var(--com)" style={{ flex: 'none' }} />
+        <span className="grow"><b className="t um">{g.description}</b><small className="mute um">{dataBR(g.day)} · {nomeCat(g.category)}</small></span><span className="val">{brl(g.amount)}</span>
+        <button className="ico" onClick={() => del(g)} aria-label="Apagar gasto"><Trash2 size={18} /></button></div>)
+        : <p className="vazio-l">Nenhum gasto neste mês. Anote combustível, material e cursos para saber quanto sobra de verdade.</p>}</div>
+
+      {metodos.length > 0 && <><h2>Como entrou</h2><div className="card">{metodos.map(([k, t, v]) => <div key={k} className="row fis-col">
+        <span className="meta-r"><b className="t">{t}</b><span className="val">{brl(v)}</span></span><Barra p={v / f.received * 100} cor={COR_METODO[k]} /></div>)}</div></>}
+
+      {f.byService.length > 0 && <><h2>Por atendimento</h2><div className="card">{f.byService.map(s => <div key={s.service} className="row fis-col">
+        <span className="meta-r"><b className="t">{svc(s.service)}</b><span className="val">{brl(s.total)}</span></span><Barra p={f.received ? s.total / f.received * 100 : 0} cor="var(--fis)" /></div>)}</div></>}
 
       <h2>Últimos meses</h2>
       <div className="card fis-hist">{f.history.map(x => <button key={x.month} className={'fis-hist-m' + (x.month === mes ? ' on' : '')} onClick={() => setMes(x.month)} aria-label={`${nomeMes(x.month)}: recebido ${brl(x.received)}, gastos ${brl(x.expenses)}`}>
@@ -74,17 +80,8 @@ export function Financeiro({ svc, abrirAjustes, versao }) {
         <small>{mesCurto(x.month)}</small><b>{x.received ? brlCurto(x.received).replace('R$', '').trim() : '–'}</b></button>)}
         <div className="cal-leg"><span><i style={{ background: 'var(--fis)' }} />Recebido</span><span><i style={{ background: 'var(--com)' }} />Gastos</span></div></div>
 
-      {f.byService.length > 0 && <><h2>Por atendimento</h2><div className="card">{f.byService.map(s => <div key={s.service} className="row fis-col">
-        <span className="meta-r"><b className="t">{svc(s.service)}</b><span className="val">{brl(s.total)}</span></span><Barra p={f.received ? s.total / f.received * 100 : 0} cor="var(--fis)" /></div>)}</div></>}
-
-      <h2>Gastos do trabalho</h2>
-      <div className="card">{gastos.length ? gastos.map(g => <div key={g.id} className="row"><Receipt size={20} color="var(--com)" />
-        <span className="grow"><b className="t">{g.description}</b><small className="mute">{dataBR(g.day)} · {nomeCat(g.category)}</small></span><span className="val">{brl(g.amount)}</span>
-        <button className="ico" onClick={() => del(g)} aria-label="Apagar gasto"><Trash2 size={18} /></button></div>)
-        : <Vazio icone={Receipt} titulo="Nenhum gasto neste mês" texto="Anote combustível, material, cursos… para saber quanto sobra de verdade." />}</div>
-      <button className="btn grande btn-fis" onClick={() => setNovo(true)}><Plus size={20} /> Anotar gasto</button>
-      <button className="btn grande leve" style={{ marginTop: 10 }} onClick={baixar}><Download size={20} /> Baixar planilha do mês</button>
-      <p className="mute" style={{ fontSize: 13, margin: '10px 4px' }}>Entra no mês o que foi registrado como recebido (Pix, dinheiro, cartão), parcial ou total, no dia do pagamento.</p>
+      <button className="link-btn" onClick={baixar}><Download size={16} style={{ verticalAlign: -3 }} /> Baixar a planilha do mês</button>
+      <p className="mute" style={{ fontSize: 13, margin: '4px 4px 10px', textAlign: 'center' }}>Conta no mês o que foi recebido (Pix, dinheiro ou cartão) no dia do pagamento.</p>
     </>}
     <Sheet aberto={novo} fechar={() => setNovo(false)} titulo="Anotar gasto">{novo && <Formulario campos={[
       { k: 'description', label: 'O que foi', req: true, ph: 'Ex.: gasolina, óleo de massagem' }, { k: 'amount', label: 'Valor (R$)', tipo: 'money', req: true },
