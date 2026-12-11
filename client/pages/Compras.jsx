@@ -1,0 +1,52 @@
+import { useState } from 'react';
+import { Plus, ShoppingBasket, PackageOpen, Trash2, Pencil } from 'lucide-react';
+import { useApp } from '../store.jsx';
+import { Check2, Formulario, Sheet, Vazio } from '../ui.jsx';
+import { CAT_COMPRAS } from '../util.js';
+
+const F_ITEM = [{ k: 'nome', label: 'Item', req: true }, { k: 'qtd', label: 'Quantidade', ph: 'Ex.: 2 pacotes' }, { k: 'categoria', label: 'Seção', tipo: 'select', opts: CAT_COMPRAS }];
+const norm = s => s.trim().toLowerCase();
+
+export default function Compras() {
+  const { t, criar, editar, remover, avisar } = useApp();
+  const [nome, setNome] = useState(''); const [cat, setCat] = useState('Mercado');
+  const [form, setForm] = useState(null); const [editDesp, setEditDesp] = useState(false);
+  const pend = t.compras.filter(c => !c.feito), carrinho = t.compras.filter(c => c.feito);
+  const naLista = new Set(pend.map(c => norm(c.nome)));
+  const acabou = t.despensa.filter(d => !naLista.has(norm(d.nome))).sort((a, b) => a.nome.localeCompare(b.nome));
+
+  const adicionar = (n, c) => {
+    n = n.trim(); if (!n) return;
+    if (naLista.has(norm(n))) return avisar(`${n} já está na lista`);
+    criar('compras', { nome: n, categoria: c, feito: false });
+    if (!t.despensa.some(d => norm(d.nome) === norm(n))) criar('despensa', { nome: n, categoria: c });
+  };
+  const enviar = e => { e.preventDefault(); adicionar(nome, cat); setNome(''); };
+  const limpar = () => { const it = [...carrinho]; it.forEach(i => remover('compras', i, true)); avisar(`${it.length} ite${it.length > 1 ? 'ns' : 'm'} tirado${it.length > 1 ? 's' : ''} da lista`, () => it.forEach(({ id, household_id, created_at, updated_at, ...r }) => criar('compras', r))); };
+  const grupos = CAT_COMPRAS.map(c => [c, pend.filter(i => (i.categoria || 'Outros') === c)]).filter(g => g[1].length);
+
+  return <>
+    <header className="topo"><h1>Lista de compras</h1><span className="contador">{pend.length}</span></header>
+    <form className="card add" onSubmit={enviar}>
+      <div className="add-l"><input value={nome} onChange={e => setNome(e.target.value)} placeholder="O que está faltando?" aria-label="Novo item" enterKeyHint="done" /><button className="btn" aria-label="Adicionar"><Plus /></button></div>
+      <div className="pills scroll">{CAT_COMPRAS.map(c => <button type="button" key={c} className={'pill' + (c === cat ? ' on' : '')} onClick={() => setCat(c)}>{c}</button>)}</div>
+    </form>
+
+    {acabou.length > 0 && <><h2 className="h2-acao"><span><PackageOpen size={20} /> Acabou alguma coisa?</span><button className="mini" onClick={() => setEditDesp(!editDesp)}>{editDesp ? 'Pronto' : <><Pencil size={14} /> Editar</>}</button></h2>
+      <p className="mute dica">{editDesp ? 'Toque para tirar dos itens frequentes.' : 'Um toque coloca de volta na lista.'}</p>
+      <div className="acabou">{acabou.map(d => <button key={d.id} className={'chip-a' + (editDesp ? ' rem' : '')} onClick={() => editDesp ? remover('despensa', d) : (adicionar(d.nome, d.categoria), avisar(`${d.nome} voltou para a lista`))}>{editDesp ? <Trash2 size={14} /> : <Plus size={14} />} {d.nome}</button>)}</div></>}
+
+    {grupos.length ? grupos.map(([c, itens]) => <div key={c}><h2>{c} <span className="mute">{itens.length}</span></h2>
+      <div className="card">{itens.map(i => <div key={i.id} className="row">
+        <Check2 on={false} onClick={() => editar('compras', i.id, { feito: true })} label={'Peguei ' + i.nome} cor="var(--com)" />
+        <button className="grow txt" onClick={() => setForm(i)}><b className="t">{i.nome}</b>{i.qtd && <small className="mute">{i.qtd}</small>}</button></div>)}</div></div>)
+      : <div className="card"><Vazio icone={ShoppingBasket} titulo="Lista zerada" texto="Escreva acima ou toque num item frequente quando algo acabar." /></div>}
+
+    {carrinho.length > 0 && <><h2 className="h2-acao">No carrinho <button className="mini" onClick={limpar}><Trash2 size={14} /> Limpar</button></h2>
+      <div className="card">{carrinho.map(i => <div key={i.id} className="row feito"><Check2 on onClick={() => editar('compras', i.id, { feito: false })} label="Desmarcar" cor="var(--com)" /><span className="grow t">{i.nome}</span></div>)}</div></>}
+
+    <Sheet aberto={!!form} fechar={() => setForm(null)} titulo="Item">
+      {form && <Formulario campos={F_ITEM} inicial={form} salvar={d => { editar('compras', form.id, d); setForm(null); }} apagar={() => { remover('compras', form); setForm(null); }} />}
+    </Sheet>
+  </>;
+}

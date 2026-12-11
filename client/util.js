@@ -1,0 +1,48 @@
+export const pad = n => String(n).padStart(2, '0');
+export const ym = d => d.getFullYear() + '-' + pad(d.getMonth() + 1);
+export const iso = d => ym(d) + '-' + pad(d.getDate());
+export const hoje = () => iso(new Date());
+export const pd = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d || 1); };
+export const dias = s => Math.round((pd(s) - pd(hoje())) / 864e5);
+export const brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+export const brlCurto = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+export const dataBR = (s, o = { day: 'numeric', month: 'short' }) => s ? pd(s).toLocaleDateString('pt-BR', o) : '';
+export const nomeMes = m => { const s = pd(m).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); return s[0].toUpperCase() + s.slice(1); };
+export const somaMes = (m, n) => { const d = pd(m); d.setMonth(d.getMonth() + n); return ym(d); };
+export const num = s => { s = String(s ?? '').trim().replace(/[R$\s]/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); return Number(s) || 0; };
+export const saudacao = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
+export const linkSeguro = u => /^https:\/\//i.test(u || '') ? u : null;
+export const mapa = l => linkSeguro(l.link) || 'https://maps.apple.com/?q=' + encodeURIComponent([l.nome, l.endereco].filter(Boolean).join(' '));
+export const proxMes = s => { const d = pd(s), dia = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + 1); const fim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); d.setDate(Math.min(dia, fim)); return iso(d); };
+
+export const CAT_DESPESA = ['Moradia', 'Mercado', 'Contas de casa', 'Transporte', 'Saúde', 'Lazer', 'Restaurantes', 'Educação', 'Pets', 'Assinaturas', 'Outros'];
+export const CAT_RECEITA = ['Salário', 'Extra', 'Investimentos', 'Outros'];
+export const CAT_COMPRAS = ['Mercado', 'Hortifrúti', 'Açougue', 'Padaria', 'Limpeza', 'Higiene', 'Farmácia', 'Pets', 'Outros'];
+export const CAT_LUGARES = [
+  { id: 'comer', nome: 'Comer', cor: '#ff6b4a' }, { id: 'bares', nome: 'Bares e cafés', cor: '#a35cff' },
+  { id: 'passeios', nome: 'Passeios', cor: '#22b07d' }, { id: 'cultura', nome: 'Shows e cultura', cor: '#4a7dff' },
+  { id: 'viagens', nome: 'Viagens', cor: '#f5a623' }
+];
+export const FREQ = { diaria: ['Todo dia', 1], semanal: ['Toda semana', 7], quinzenal: ['A cada 15 dias', 15], mensal: ['Todo mês', 30] };
+export const COR_CAT = ['#ff6b4a', '#4a7dff', '#22b07d', '#f5a623', '#a35cff', '#ff4fa3', '#19b5c9', '#8a6a4f', '#5b6475', '#c4d600', '#e0457b'];
+
+// Gasto do mês = lançamentos de despesa + contas pagas que venceram no mês
+export function financasDoMes(t, m) {
+  const lanc = t.lancamentos.filter(l => (l.data || '').slice(0, 7) === m);
+  const contas = t.contas.filter(c => (c.vencimento || '').slice(0, 7) === m);
+  const receitas = lanc.filter(l => l.tipo === 'receita').reduce((s, l) => s + l.valor, 0);
+  const despLanc = lanc.filter(l => l.tipo !== 'receita');
+  const pagas = contas.filter(c => c.pago);
+  const despesas = despLanc.reduce((s, l) => s + l.valor, 0) + pagas.reduce((s, c) => s + c.valor, 0);
+  const aPagar = contas.filter(c => !c.pago).reduce((s, c) => s + c.valor, 0);
+  const porCat = {};
+  for (const l of despLanc) porCat[l.categoria || 'Outros'] = (porCat[l.categoria || 'Outros'] || 0) + l.valor;
+  for (const c of pagas) porCat[c.categoria || 'Contas de casa'] = (porCat[c.categoria || 'Contas de casa'] || 0) + c.valor;
+  return { receitas, despesas, aPagar, saldo: receitas - despesas, porCat, contas, lanc };
+}
+export function tarefaStatus(t) {
+  const f = FREQ[t.frequencia] || FREQ.semanal;
+  if (!t.ultima_vez) return { atrasada: true, faltam: 0, txt: 'Ainda não feita' };
+  const faltam = f[1] - (-dias(t.ultima_vez));
+  return { atrasada: faltam < 0, faltam, txt: faltam < 0 ? `Atrasada ${-faltam} dia${faltam < -1 ? 's' : ''}` : faltam === 0 ? 'Fazer hoje' : `Em ${faltam} dia${faltam > 1 ? 's' : ''}` };
+}

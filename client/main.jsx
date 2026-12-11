@@ -1,0 +1,35 @@
+import { createRoot } from 'react-dom/client';
+import { useEffect, useState } from 'react';
+import { Home, Wallet, CalendarHeart, ShoppingBasket, MapPin } from 'lucide-react';
+import { Provider, useApp } from './store.jsx';
+import { Toast } from './ui.jsx';
+import Login from './pages/Login.jsx';
+import Inicio from './pages/Inicio.jsx';
+import Financas from './pages/Financas.jsx';
+import Agenda from './pages/Agenda.jsx';
+import Compras from './pages/Compras.jsx';
+import Lugares from './pages/Lugares.jsx';
+import Tarefas from './pages/Tarefas.jsx';
+import Perfil from './pages/Perfil.jsx';
+import './style.css';
+
+const PAGINAS = { inicio: Inicio, financas: Financas, agenda: Agenda, compras: Compras, lugares: Lugares, tarefas: Tarefas, perfil: Perfil };
+const NAV = [['inicio', 'Início', Home], ['financas', 'Finanças', Wallet], ['agenda', 'Agenda', CalendarHeart], ['compras', 'Compras', ShoppingBasket], ['lugares', 'Lugares', MapPin]];
+const rota = () => { const h = location.hash.replace(/^#\/?/, '').split('/')[0]; return PAGINAS[h] ? h : 'inicio'; };
+
+function App() {
+  const { perfil } = useApp();
+  const [pag, setPag] = useState(rota);
+  useEffect(() => { const f = () => { setPag(rota()); scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  if (perfil === undefined) return <div className="splash"><div className="logo-bolha" /></div>;
+  if (!perfil) return <><Login /><Toast /></>;
+  const P = PAGINAS[pag];
+  return <>
+    <main className={'pg pg-' + pag}><P /></main>
+    <nav className="nav">{NAV.map(([k, t, I]) => <a key={k} href={'#/' + k} className={pag === k ? 'on' : ''}><I size={24} strokeWidth={pag === k ? 2.4 : 2} /><span>{t}</span></a>)}</nav>
+    <Toast />
+  </>;
+}
+
+createRoot(document.getElementById('root')).render(<Provider><App /></Provider>);
+if ('serviceWorker' in navigator && location.hostname !== 'localhost') navigator.serviceWorker.register('/sw.js').catch(() => {});
