@@ -183,3 +183,27 @@ details summary{cursor:pointer;font-weight:800;color:var(--mute);padding:14px 4p
 .fis-pac-mini{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:14px}
 .mod-fis svg{left:auto;right:20px;top:20px;z-index:1}
 .fis-b.embaixo{flex-wrap:wrap}.fis-b.embaixo .txt{flex:1 1 0}.fis-b.embaixo .fis-acts{flex-direction:row;width:100%;padding-left:64px;justify-content:flex-start}
+.slot-row{background:var(--campo);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.slot-row input{background:var(--card)}.slot-row .pill{background:var(--card);min-height:38px;padding:6px 12px}.slot-row .pill.on{background:var(--fis);color:#fff}
+.slot-top{display:flex;justify-content:space-between;align-items:center;min-height:28px}
+.pill.ocup,.pill:disabled{text-decoration:line-through;opacity:.45}
+.fis-cli{position:relative}.fis-sug{display:flex;flex-direction:column;background:var(--card);border-radius:14px;box-shadow:var(--sombra);margin-top:6px;overflow:hidden}
+.fis-sug button{border:0;background:none;text-align:left;padding:12px 14px;display:flex;align-items:center;gap:8px;border-top:1px solid var(--linha)}.fis-sug button:first-child{border-top:0}
+.fis-pac-info{background:var(--campo);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.fis-ok{align-items:stretch;text-align:center}.fis-ok .fis-ico{align-self:center}
+.fis-at-top{display:flex;flex-direction:column;gap:3px}
+.cal-fis .cal-d.hj{color:var(--fis)}.cal-fis .cal-d.sel{background:var(--fis);color:#fff}
+.cal-d.folga{background:repeating-linear-gradient(135deg,transparent 0 5px,light-dark(#eee6da,#2a2d36) 5px 7px);color:var(--mute)}
+.cal-leg{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;font-size:12px;font-weight:800;color:var(--mute)}.cal-leg span{display:inline-flex;align-items:center;gap:5px}
+.cal-leg i{width:9px;height:9px;border-radius:50%;display:inline-block}.cal-leg i.f{border-radius:3px;background:repeating-linear-gradient(135deg,transparent 0 2px,var(--mute) 2px 3px)}
+.fis-vista{margin-bottom:4px}.fis-vista .pill{display:inline-flex;align-items:center;gap:6px}
+.fis-folgas{margin-top:18px}.fis-folgas summary{font-weight:800;color:var(--mute);padding:8px 4px;cursor:pointer}
+.fis-sessoes{display:flex;flex-wrap:wrap;gap:6px}.fis-sessoes .chip-s{font-size:12px}
+.chip-s.st-concluido{background:color-mix(in srgb,var(--ok) 18%,transparent);text-decoration:line-through}.chip-s.st-confirmado{background:color-mix(in srgb,var(--fis) 16%,transparent)}
+.chip-s.st-pendente{background:color-mix(in srgb,var(--sol) 25%,transparent)}.chip-s.st-cancelado,.chip-s.st-recusado{opacity:.5;text-decoration:line-through}
+.fin-mes{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;font-family:Fredoka,sans-serif;font-size:18px}
+.fis-aviso{background:color-mix(in srgb,var(--sol) 20%,var(--card));border-radius:14px;padding:10px 14px;margin:12px 0 0;font-weight:700;font-size:14px}
+.fis-hist{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;align-items:end}.fis-hist .cal-leg{grid-column:1/-1}
+.fis-hist-m{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 0;border-radius:12px}.fis-hist-m.on{background:var(--campo)}
+.fis-hist-b{height:90px;display:flex;align-items:flex-end;gap:3px}.fis-hist-b i{width:11px;border-radius:5px 5px 2px 2px;min-height:2px}.fis-hist-b i.e{background:var(--fis)}.fis-hist-b i.g{background:var(--com)}
+.fis-hist-m small{font-weight:800;color:var(--mute);font-size:12px}.fis-hist-m b{font-size:11px;font-variant-numeric:tabular-nums}

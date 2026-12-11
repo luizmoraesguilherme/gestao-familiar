@@ -34,11 +34,12 @@ async function guardarSenha(senha) {
 
 // Rotas do painel que o app pode usar (o resto do painel continua só no site dela)
 const ROTAS = [
-  ['GET', /^bookings$/], ['PATCH', /^bookings\/\d+$/],
+  ['GET', /^bookings$/], ['POST', /^bookings$/], ['PATCH', /^bookings\/\d+$/], ['GET', /^day-slots$/],
   ['GET', /^clients$/], ['GET', /^clients\/\d+$/],
   ['GET', /^packages$/], ['PATCH', /^packages\/\d+$/],
   ['GET', /^blocks$/], ['POST', /^blocks$/], ['DELETE', /^blocks\/\d{4}-\d{2}-\d{2}$/],
-  ['GET', /^prices$/]
+  ['GET', /^prices$/],
+  ['GET', /^finance$/], ['GET', /^expenses$/], ['POST', /^expenses$/], ['DELETE', /^expenses\/\d+$/]
 ];
 
 const lerAcesso = v => !v ? null : v === 'todos' ? 'todos' : String(v).split(',').map(Number).filter(Boolean);
