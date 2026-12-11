@@ -15,6 +15,9 @@ export default function Inicio() {
   const orc = t.orcamentos.reduce((s, o) => s + o.limite, 0), gastoOrc = t.orcamentos.reduce((s, o) => s + (f.porCat[o.categoria] || 0), 0);
   const metas = t.metas.length ? t.metas.reduce((s, x) => s + Math.min(1, x.atual / (x.alvo || 1)), 0) / t.metas.length * 100 : null;
 
+  const totalVenc = vencendo.reduce((s, c) => s + c.valor, 0), atrasadas = vencendo.filter(c => dias(c.vencimento) < 0).length;
+  const metaTop = [...t.metas].sort((a, b) => b.atual / (b.alvo || 1) - a.atual / (a.alvo || 1))[0];
+  const recPend = t.lembretes.filter(l => !l.feito).length, recImp = t.lembretes.filter(l => !l.feito && l.importante).length, hojeEv = t.eventos.filter(e => e.data === h).length;
   const linha = [
     ...vencendo.map(c => ({ d: c.vencimento, ico: Receipt, cor: 'var(--fin)', t: c.descricao, s: brl(c.valor), href: '#/financas' })),
     ...semana.map(e => ({ d: e.data, ico: CalendarDays, cor: 'var(--age)', t: e.titulo, s: e.hora || 'Dia todo', href: '#/agenda' }))
@@ -27,11 +30,12 @@ export default function Inicio() {
     </header>
 
     <section className="indicadores">
-      <div className="ind ind-fin"><span>Saldo do mês</span><b className={f.saldo < 0 ? 'neg' : ''}>{brlCurto(f.saldo)}</b><small>{brlCurto(f.receitas)} entrou · {brlCurto(f.despesas)} saiu</small></div>
-      <div className="ind"><span>A pagar no mês</span><b>{brlCurto(f.aPagar)}</b><small>{vencendo.length ? `${vencendo.length} vence${vencendo.length > 1 ? 'm' : ''} em 7 dias` : 'Nada vencendo esta semana'}</small></div>
-      <div className="ind"><span>Orçamento usado</span><b>{orc ? Math.round(gastoOrc / orc * 100) + '%' : '—'}</b>{orc ? <><Barra p={gastoOrc / orc * 100} cor={gastoOrc > orc ? 'var(--erro)' : 'var(--fin)'} /><small>{brlCurto(gastoOrc)} de {brlCurto(orc)}</small></> : <small>Defina em Finanças</small>}</div>
-      <div className="ind"><span>Metas</span><b>{metas == null ? '—' : Math.round(metas) + '%'}</b><small>{t.metas.length ? `${t.metas.length} meta${t.metas.length > 1 ? 's' : ''} em andamento` : 'Crie a primeira meta'}</small></div>
-      <div className="ind"><span>Esta semana</span><b>{semana.length}</b><small>{semana.length === 1 ? 'compromisso' : 'compromissos'}{tarefasAtras.length ? ` · ${tarefasAtras.length} tarefa${tarefasAtras.length > 1 ? 's' : ''}` : ''}</small></div>
+      <a href="#/financas" className="ind ind-fin"><span>Vencendo nos próximos 7 dias</span><b>{brl(totalVenc)}</b>
+        <small>{vencendo.length ? `${vencendo.length} conta${vencendo.length > 1 ? 's' : ''}${atrasadas ? ` · ${atrasadas} atrasada${atrasadas > 1 ? 's' : ''}` : ''} · próxima: ${vencendo[0].descricao} ${dias(vencendo[0].vencimento) <= 0 ? (dias(vencendo[0].vencimento) < 0 ? '(atrasada)' : 'hoje') : 'em ' + dataBR(vencendo[0].vencimento)}` : 'Nenhuma conta vencendo. Respira!'}</small></a>
+      <a href="#/financas" className="ind"><span>Metas</span><b>{metas == null ? '—' : Math.round(metas) + '%'}</b>{metaTop ? <><Barra p={metaTop.atual / (metaTop.alvo || 1) * 100} cor="var(--fin)" /><small>{metaTop.nome}{t.metas.length > 1 ? ` e mais ${t.metas.length - 1}` : ''}</small></> : <small>Crie a primeira meta</small>}</a>
+      <a href="#/agenda" className="ind"><span>Lembretes</span><b>{recPend}</b><small>{recImp ? `${recImp} importante${recImp > 1 ? 's' : ''} · ` : ''}{hojeEv} compromisso{hojeEv === 1 ? '' : 's'} hoje</small></a>
+      <a href="#/compras" className="ind"><span>Faltando em casa</span><b>{naLista.length}</b><small>{naLista.length ? `ite${naLista.length > 1 ? 'ns' : 'm'} na lista` : 'Despensa cheia'}</small></a>
+      <a href="#/tarefas" className="ind"><span>Tarefas de hoje</span><b>{tarefasAtras.length}</b><small>{tarefasAtras.length ? tarefasAtras[0].titulo : t.tarefas.length ? 'Casa em dia' : 'Dividam as tarefas'}</small></a>
     </section>
 
     <section className="cards">
