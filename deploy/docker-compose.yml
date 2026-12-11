@@ -9,7 +9,7 @@ services:
       NODE_ENV: production
       PORT: "3000"
       DATA_DIR: /data
-      COMMIT: 6de5f40f566add1634827c8a58386df1e388de24
+      COMMIT: 2641dcc376207cc80c18ebbffe6329d0951fa6b7
     command:
       - sh
       - -c
