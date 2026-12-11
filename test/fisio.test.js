@@ -77,6 +77,7 @@ test('card da Gabi: ligar com a senha, repassar ao painel e restringir a uma pes
   // Outra família não vê nada
   assert.equal((await fora('/fisio/painel/bookings')).status, 403);
   assert.deepEqual((await fora('/eu')).json.fisio, { ligado: false, disponivel: false, pode: false });
+  assert.equal((await fora('/fisio/ligar', 'POST', { senha: SENHA })).status, 403);
 
   // Deixa só para a Gabi
   const so = await gabi('/fisio/acesso', 'PATCH', { acesso: [rb.json.user.id] });

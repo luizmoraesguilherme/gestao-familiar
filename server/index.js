@@ -123,7 +123,7 @@ app.post('/api/membros/:id/codigo-senha', async (req, res) => {
   res.json({ codigo: cod, validoMin: 30 });
 });
 
-montarFisio(app, { limite: limiteAuth });
+montarFisio(app);
 
 app.get('/api/tudo', async (req, res) => {
   await gerarRecorrentes(req.hh);

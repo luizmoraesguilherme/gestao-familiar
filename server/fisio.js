@@ -5,6 +5,7 @@
 // Quem vê: households.fisio guarda null (card desligado), 'todos' ou uma lista de ids "3,7".
 // Para ligar o card numa família alguém digita a senha do painel uma vez (prova que é da Gabi).
 import crypto from 'node:crypto';
+import { rateLimit } from 'express-rate-limit';
 import { db } from './db.js';
 
 const URL_GABI = (process.env.GABI_URL || 'http://host.docker.internal:3100').replace(/\/+$/, '');
@@ -53,19 +54,22 @@ async function chamar(metodo, caminho, query, corpo, tentou) {
   return { status: r.status, j };
 }
 
-export function montarFisio(app, { limite }) {
+// Poucas tentativas de senha: 5 por hora por pessoa
+const limiteLigar = rateLimit({ windowMs: 3600e3, limit: 5, keyGenerator: req => 'u' + req.uid, standardHeaders: true, legacyHeaders: false, message: { erro: 'Muitas tentativas. Tente de novo daqui a uma hora.' } });
+
+export function montarFisio(app) {
   app.get('/api/fisio/acesso', async (req, res) => res.json(await fisioInfo(req.hh, req.uid)));
 
   // Liga o card nesta família (ou devolve o acesso a quem digitou) com a senha do painel
-  app.post('/api/fisio/ligar', limite, async (req, res) => {
+  app.post('/api/fisio/ligar', limiteLigar, async (req, res) => {
     if (!configurado()) return res.status(503).json({ erro: 'O card da Gabi ainda não foi configurado no servidor.' });
+    // Depois de ligado numa família, nenhuma outra consegue nem tentar a senha
+    if (await db('households').whereNot({ id: req.hh }).whereNotNull('fisio').first()) return res.status(403).json({ erro: 'Card indisponível.' });
     if (!igual(req.body.senha || '', SENHA)) return res.status(401).json({ erro: 'Senha do painel incorreta.' });
     const hh = await db('households').where({ id: req.hh }).first();
     let acesso = lerAcesso(hh.fisio);
     if (!acesso) acesso = 'todos';
     else if (Array.isArray(acesso) && !acesso.includes(req.uid)) acesso = [...acesso, req.uid];
-    // A agenda da Gabi fica ligada a uma família só
-    await db('households').whereNot({ id: req.hh }).whereNotNull('fisio').update({ fisio: null });
     await db('households').where({ id: req.hh }).update({ fisio: acesso === 'todos' ? 'todos' : acesso.join(',') });
     res.json(await fisioInfo(req.hh, req.uid));
   });
