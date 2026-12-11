@@ -12,7 +12,6 @@ services:
       DATA_DIR: /data
       # Card "Fisio da Gabi": fala com o painel do site dela (projeto gabi-fisio, porta 3100 no host)
       GABI_URL: http://host.docker.internal:3100
-      GABI_ADMIN_PASSWORD: ${GABI_ADMIN_PASSWORD:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

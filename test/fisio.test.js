@@ -12,7 +12,7 @@ const BASE = `http://127.0.0.1:${PORTA}/api`;
 const SENHA = 'senha-do-painel-teste';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'familia-fisio-'));
 let srv, painel, portaPainel;
-const vistos = []; let logins = 0, expirar = false;
+const vistos = []; let logins = 0, expirar = false, senhaPainel = SENHA;
 
 function cliente() {
   let cookie = '';
@@ -29,7 +29,7 @@ before(async () => {
     const send = (s, j, h = {}) => { res.writeHead(s, { 'content-type': 'application/json', ...h }); res.end(JSON.stringify(j)); };
     if (req.url === '/api/admin/login') {
       logins++;
-      return JSON.parse(corpo).password === SENHA ? send(200, { ok: true }, { 'set-cookie': `gabi_session=tok${logins}; HttpOnly; SameSite=Strict; Path=/` }) : send(401, { error: 'Senha incorreta.' });
+      return JSON.parse(corpo).password === senhaPainel ? send(200, { ok: true }, { 'set-cookie': `gabi_session=tok${logins}; HttpOnly; SameSite=Strict; Path=/` }) : send(401, { error: 'Senha incorreta.' });
     }
     if (expirar || !/gabi_session=tok\d+/.test(req.headers.cookie || '')) { expirar = false; return send(401, { error: 'Entre com a senha do painel.' }); }
     vistos.push({ m: req.method, url: req.url, corpo });
@@ -39,7 +39,7 @@ before(async () => {
   });
   await new Promise(r => painel.listen(0, '127.0.0.1', r));
   portaPainel = painel.address().port;
-  srv = spawn(process.execPath, ['server/index.js'], { env: { ...process.env, PORT: String(PORTA), DATA_DIR: dir, NODE_ENV: 'test', GABI_URL: `http://127.0.0.1:${portaPainel}`, GABI_ADMIN_PASSWORD: SENHA }, stdio: 'pipe' });
+  srv = spawn(process.execPath, ['server/index.js'], { env: { ...process.env, PORT: String(PORTA), DATA_DIR: dir, NODE_ENV: 'test', GABI_URL: `http://127.0.0.1:${portaPainel}` }, stdio: 'pipe' });
   for (let i = 0; i < 50; i++) { try { await fetch(BASE + '/eu'); return; } catch { await new Promise(r => setTimeout(r, 100)); } }
   throw new Error('servidor não subiu');
 });
@@ -87,4 +87,12 @@ test('card da Gabi: ligar com a senha, repassar ao painel e restringir a uma pes
   assert.equal((await g('/fisio/acesso', 'PATCH', { acesso: 'todos' })).status, 403);
   assert.equal((await gabi('/fisio/acesso', 'PATCH', { acesso: [rg.json.user.id] })).status, 400);
   assert.equal((await gabi('/fisio/painel/bookings')).status, 200);
+
+  // A Gabi trocou a senha do painel: o app pede a nova e volta a funcionar
+  senhaPainel = 'senha-nova'; expirar = true;
+  const r = await gabi('/fisio/painel/bookings');
+  assert.equal(r.status, 409); assert.equal(r.json.religar, true);
+  assert.equal((await gabi('/fisio/ligar', 'POST', { senha: 'senha-nova' })).json.pode, true);
+  assert.equal((await gabi('/fisio/painel/bookings')).status, 200);
+  assert.deepEqual((await gabi('/eu')).json.fisio.acesso, [rb.json.user.id]);
 });

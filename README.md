@@ -22,6 +22,7 @@ App para o casal organizar a vida: finanças (contas, lançamentos, orçamento, 
 - HTTPS pelo projeto `proxy` (`deploy/proxy.compose.yml`), um Caddy separado na rede `edge` que atende também o Bling MCP, o n8n e a loja. Endereço: https://familia.179-197-74-252.sslip.io
 
 ## Card "Fisio da Gabi"
-- O servidor do app conversa com o painel do site da Gabi (projeto `gabi-fisio`, porta 3100 do VPS) usando `GABI_ADMIN_PASSWORD`, que fica só no ambiente do projeto `familia` no VPS. O navegador nunca recebe a senha nem o cookie do painel.
+- O servidor do app conversa com o painel do site da Gabi (projeto `gabi-fisio`, porta 3100 do VPS). O navegador nunca recebe a senha nem o cookie do painel.
+- Para ligar, alguém da família digita a senha do painel em Mais → Fisio da Gabi. O servidor confere entrando no painel e guarda a senha cifrada no banco (chave derivada do segredo do servidor). Se a senha do painel mudar, o app pede a nova.
 - Só passam as rotas de agenda, clientes, pacotes, folgas e preços (leitura); loja, produtos e fotos continuam só no painel do site.
-- Para ligar o card, alguém da família digita uma vez a senha do painel em Mais → Fisio da Gabi. A partir daí, o botão no topo da tela define quem vê: toda a família ou só algumas pessoas (ex.: só a Gabi). O card fica ligado a uma família só.
+- O botão no topo da tela define quem vê: toda a família ou só algumas pessoas (ex.: só a Gabi). O card fica preso à primeira família que ligar; as outras nem enxergam que ele existe.

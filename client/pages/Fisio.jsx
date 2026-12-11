@@ -42,19 +42,19 @@ export default function Fisio() {
   </>;
 }
 
-function Ligar({ f }) {
+function Ligar({ f, depois }) {
   const { setPerfil, perfil, avisar } = useApp();
   const [senha, setSenha] = useState(''); const [ind, setInd] = useState(false);
   if (!f.disponivel) return <div className="card"><Vazio icone={HeartPulse} titulo="Ainda não ligado" texto="O servidor ainda não está conectado ao sistema da Gabi." /></div>;
   const enviar = async e => {
     e.preventDefault(); setInd(true);
-    try { const fisio = await api('/fisio/ligar', { method: 'POST', body: { senha } }); setPerfil({ ...perfil, fisio }); avisar('Card da Gabi ligado!'); }
+    try { const fisio = await api('/fisio/ligar', { method: 'POST', body: { senha } }); setPerfil({ ...perfil, fisio }); avisar(f.religar ? 'Pronto, ligado de novo!' : 'Card da Gabi ligado!'); depois?.(); }
     catch (err) { avisar(err.message); } finally { setInd(false); }
   };
   return <form className="card fis-ligar" onSubmit={enviar}>
-    <span className="fis-ico">{f.ligado ? <Lock size={28} /> : <HeartPulse size={28} />}</span>
-    <b className="obj-n">{f.ligado ? 'Este card está privado' : 'Ligar a agenda da Gabi'}</b>
-    <p className="mute">{f.ligado ? 'Só quem foi escolhido vê os atendimentos. Para ver também, digite a senha do painel do site da Gabi.' : 'Atendimentos, clientes, pacotes e folgas do site da Gabi, aqui dentro do app. Digite uma vez a senha do painel dela para ligar.'}</p>
+    <span className="fis-ico">{f.ligado && !f.religar ? <Lock size={28} /> : <HeartPulse size={28} />}</span>
+    <b className="obj-n">{f.religar ? 'A senha do painel mudou' : f.ligado ? 'Este card está privado' : 'Ligar a agenda da Gabi'}</b>
+    <p className="mute">{f.religar ? 'Digite a senha nova do painel do site da Gabi para o app voltar a mostrar a agenda.' : f.ligado ? 'Só quem foi escolhido vê os atendimentos. Para ver também, digite a senha do painel do site da Gabi.' : 'Atendimentos, clientes, pacotes e folgas do site da Gabi, aqui dentro do app. Digite uma vez a senha do painel dela para ligar.'}</p>
     <input type="password" value={senha} onChange={e => setSenha(e.target.value)} placeholder="Senha do painel" aria-label="Senha do painel" autoComplete="current-password" required />
     <button className="btn grande btn-fis" disabled={ind}>{ind ? 'Ligando…' : 'Ligar'}</button>
   </form>;
@@ -100,7 +100,7 @@ function Painel() {
         fisio('packages'), fisio('blocks'), fisio('prices')]);
       const servicos = Object.fromEntries(precos.services.map(s => [s.id, s.name]));
       setD({ agenda: ag.bookings, pacotes: pac.packages, resumo: pac.summary, folgas: folgas.blocks, servicos }); setErro(null);
-    } catch (e) { setErro(e.message); }
+    } catch (e) { setErro(e); }
   }, [h]);
   useEffect(() => { carregar(); const id = setInterval(() => document.visibilityState === 'visible' && carregar(), 30000); return () => clearInterval(id); }, [carregar]);
 
@@ -116,7 +116,8 @@ function Painel() {
     carregar();
   };
 
-  if (erro && !d) return <div className="card"><Vazio icone={HeartPulse} titulo="Sem conexão com o sistema da Gabi" texto={erro} /><button className="btn grande btn-fis" onClick={carregar}>Tentar de novo</button></div>;
+  if (erro?.status === 409) return <Ligar f={{ disponivel: true, ligado: true, religar: true }} depois={() => { setErro(null); carregar(); }} />;
+  if (erro && !d) return <div className="card"><Vazio icone={HeartPulse} titulo="Sem conexão com o sistema da Gabi" texto={erro.message} /><button className="btn grande btn-fis" onClick={carregar}>Tentar de novo</button></div>;
   if (!d) return <div className="card"><p className="mute" style={{ margin: 8 }}>Carregando a agenda da Gabi…</p></div>;
 
   const svc = id => d.servicos[id] || 'Atendimento';
