@@ -6,6 +6,7 @@ import { brl, brlCurto, dataBR, hoje, ym } from '../util.js';
 import { STATUS, somaDias, wa, mapa, primeiro, diaLongo, fisio, fone, MSG, lembreteEnviado, marcarLembrete } from './fisio-util.js';
 import { NovoAgendamento, Atendimento, Calendario } from './FisioAgenda.jsx';
 import { Financeiro } from './FisioFinanceiro.jsx';
+import { Anamnese, ResumoAnamnese } from './FisioAnamnese.jsx';
 
 // Resumo para o card da tela inicial (cacheado para não piscar ao voltar)
 let cacheResumo = null;
@@ -193,11 +194,11 @@ function Painel() {
     </>}
 
     {aba === 'clientes' && <Clientes abrir={setCliente} nova={() => setNovo({})} versao={versao} />}
-    {aba === 'pacotes' && <Pacotes d={d} svc={svc} recarregar={tudo} agendar={p => setNovo({ pacote: p })} />}
+    {aba === 'pacotes' && <Pacotes d={d} svc={svc} recarregar={tudo} agendar={p => setNovo({ pacote: p })} renovar={p => setNovo({ cliente: { name: p.name, phone: p.phone, address: p.address }, servico: p.service, plano: p.sessions, preco: p.price })} />}
     {aba === 'fin' && <Financeiro svc={svc} />}
 
     {aba !== 'fin' && <button className="fab fab-fis" onClick={() => setNovo({ dia: vista === 'cal' && dia >= h ? dia : null })} aria-label="Novo agendamento"><Plus size={30} /></button>}
-    <Sheet aberto={!!novo} fechar={() => setNovo(null)} titulo={novo?.pacote ? 'Agendar sessões do pacote' : 'Novo agendamento'}>{novo && <NovoAgendamento servicos={d.servicos} precos={d.precos} pacote={novo.pacote} dia={novo.dia} cliente={novo.cliente} fechar={() => setNovo(null)} pronto={tudo} />}</Sheet>
+    <Sheet aberto={!!novo} fechar={() => setNovo(null)} titulo={novo?.pacote ? 'Agendar sessões do pacote' : 'Novo agendamento'}>{novo && <NovoAgendamento servicos={d.servicos} precos={d.precos} pacote={novo.pacote} dia={novo.dia} cliente={novo.cliente} servico={novo.servico} plano={novo.plano} preco={novo.preco} fechar={() => setNovo(null)} pronto={tudo} />}</Sheet>
     <Sheet aberto={!!at} fechar={() => setAt(null)} titulo={at?.name || 'Atendimento'}>{at && <Atendimento b={at} svc={svc(at.service)} servicos={d.servicos} h={h} mudar={mudar} recarregar={tudo} verCliente={b => { setAt(null); setCliente(b); }} fechar={() => setAt(null)} />}</Sheet>
     <Sheet aberto={!!cliente} fechar={() => setCliente(null)} titulo={cliente?.name || 'Cliente'}>{cliente && <FichaCliente key={cliente.key || cliente.phone} c={cliente} svc={svc} mudou={tudo} fechar={() => setCliente(null)} agendar={c => { setCliente(null); setNovo({ cliente: c }); }} abrirAt={b => { setCliente(null); setAt(b); }} />}</Sheet>
   </>;
@@ -219,7 +220,7 @@ function Clientes({ abrir, nova, versao }) {
 
 function FichaCliente({ c, svc, agendar, mudou, fechar, abrirAt }) {
   const { avisar } = useApp();
-  const [d, setD] = useState(null); const [editar, setEditar] = useState(false); const [nota, setNota] = useState(null); const [conf, setConf] = useState(false);
+  const [d, setD] = useState(null); const [editar, setEditar] = useState(false); const [nota, setNota] = useState(null); const [conf, setConf] = useState(false); const [anam, setAnam] = useState(false);
   const [key, setKey] = useState(c.key || String(c.phone || '').replace(/\D/g, '').slice(-11));
   const carregar = useCallback(() => fisio('clients/' + key).then(r => { setD(r); setNota(n => n ?? r.notes ?? ''); }).catch(() => setD({ erro: true })), [key]);
   useEffect(() => { carregar(); }, [carregar]);
@@ -227,6 +228,9 @@ function FichaCliente({ c, svc, agendar, mudou, fechar, abrirAt }) {
   const salvar = async v => { try { const r = await fisio('clients/' + key, { method: 'PATCH', body: { name: v.name, phone: v.phone, address: v.address } }); setEditar(false); avisar('Dados atualizados em todos os atendimentos.'); setKey(r.key); mudou(); } catch (e) { avisar(e.message); } };
   const salvarNota = async () => { try { await fisio('clients/' + key, { method: 'PATCH', body: { notes: nota } }); avisar('Anotações salvas.'); } catch (e) { avisar(e.message); } };
   const excluir = async () => { try { const r = await fisio('clients/' + key, { method: 'DELETE' }); avisar(`Cliente excluída (${r.bookings} atendimento${r.bookings === 1 ? '' : 's'}).`); mudou(); fechar(); } catch (e) { avisar(e.message); } };
+  const salvarAnam = async a => { try { await fisio('clients/' + key, { method: 'PATCH', body: { anamnese: a } }); avisar('Anamnese salva.'); setAnam(false); carregar(); } catch (e) { avisar(e.message); } };
+  if (anam) return <Anamnese inicial={d?.anamnese} salvar={salvarAnam} voltar={() => setAnam(false)} />;
+  const proximas = (d?.bookings || []).filter(b => (b.status === 'confirmado' || b.status === 'pendente') && b.slot.slice(0, 10) >= hoje()).sort((a, b) => a.slot.localeCompare(b.slot));
   if (editar) return <Formulario campos={[{ k: 'name', label: 'Nome', req: true }, { k: 'phone', label: 'WhatsApp', req: true }, { k: 'address', label: 'Endereço' }]} inicial={{ name: cli.name, phone: cli.phone, address: cli.address, id: 1 }} salvar={salvar} />;
   return <div className="form">
     <div className="fis-ficha">
@@ -239,6 +243,8 @@ function FichaCliente({ c, svc, agendar, mudou, fechar, abrirAt }) {
       <div className="ind"><span>Atendimentos</span><b>{d.client.done}</b><small>{d.client.upcoming} marcado{d.client.upcoming === 1 ? '' : 's'}</small></div>
       <div className="ind"><span>Já pagou</span><b>{brlCurto(d.client.paidTotal)}</b><small>{d.client.toReceive ? `${brl(d.client.toReceive)} a receber` : 'pagos'}</small></div>
     </div>}
+    {d && !d.erro && <ResumoAnamnese a={d.anamnese} abrir={() => setAnam(true)} />}
+    {proximas.length > 0 && <a className="btn leve grande" href={wa(cli.phone, MSG.proximas(cli.name, proximas, svc))} target="_blank" rel="noopener"><MessageCircle size={18} /> Enviar próximas sessões ({proximas.length})</a>}
     {nota !== null && <div className="campo"><label htmlFor="c_nota">Anotações (só a Gabi vê)</label><textarea id="c_nota" value={nota} placeholder="Histórico de saúde, queixas, evolução, cuidados…" onChange={e => setNota(e.target.value)} onBlur={() => nota !== (d?.notes ?? '') && salvarNota()} /></div>}
     {d?.packages?.length > 0 && <><b>Pacotes</b>{d.packages.map(p => <div key={p.id} className="fis-pac-mini"><span>{svc(p.service)} · {p.done}/{p.sessions} sessões · {STATUS[p.status]?.[0] || (p.status === 'ativo' ? 'Ativo' : p.status)}</span><Barra p={p.progress} cor="var(--fis)" /></div>)}</>}
     <b>Histórico</b>
@@ -249,16 +255,18 @@ function FichaCliente({ c, svc, agendar, mudou, fechar, abrirAt }) {
   </div>;
 }
 
-function Pacotes({ d, svc, recarregar, agendar }) {
+function Pacotes({ d, svc, recarregar, agendar, renovar }) {
   const { avisar } = useApp();
-  const [filtro, setFiltro] = useState('abertos'); const [preco, setPreco] = useState(null);
-  const lista = useMemo(() => d.pacotes.filter(p => filtro === 'abertos' ? ['ativo', 'pendente'].includes(p.status) : filtro === 'receber' ? !p.paid && ['ativo', 'concluido'].includes(p.status) : ['concluido', 'cancelado', 'recusado'].includes(p.status)), [d, filtro]);
+  const [filtro, setFiltro] = useState('geral'); const [preco, setPreco] = useState(null);
+  const paraRenovar = p => (p.status === 'ativo' && (p.sessions - p.done <= 2 || p.daysLeft <= 7)) || (p.status === 'concluido' && p.end_day >= somaDias(hoje(), -30));
+  const lista = useMemo(() => d.pacotes.filter(p => filtro === 'abertos' ? ['ativo', 'pendente'].includes(p.status) : filtro === 'renovar' ? paraRenovar(p) : filtro === 'receber' ? !p.paid && ['ativo', 'concluido'].includes(p.status) : ['concluido', 'cancelado', 'recusado'].includes(p.status)), [d, filtro]);
+  const nRenovar = d.pacotes.filter(paraRenovar).length;
   const patch = async (p, body, msg) => { try { await fisio('packages/' + p.id, { method: 'PATCH', body }); avisar(msg); recarregar(); } catch (e) { avisar(e.message); } };
   const [ed, setEd] = useState(null); const [conf, setConf] = useState(false);
   const excluir = async p => { try { await fisio('packages/' + p.id, { method: 'DELETE' }); avisar('Pacote excluído com as sessões dele.'); setEd(null); recarregar(); } catch (e) { avisar(e.message); } };
   return <>
-    <div className="pills scroll">{[['abertos', 'Em andamento'], ['receber', 'A receber'], ['encerrados', 'Encerrados']].map(([k, t]) => <button key={k} className={'pill' + (filtro === k ? ' on' : '')} onClick={() => setFiltro(k)}>{t}</button>)}</div>
-    {lista.length ? lista.map(p => { const faltam = p.sessions - p.done - p.scheduled; return <div key={p.id} className="card fis-pac">
+    <div className="pills scroll">{[['geral', 'Visão geral'], ['abertos', 'Em andamento'], ['renovar', `Renovar${nRenovar ? ` (${nRenovar})` : ''}`], ['receber', 'A receber'], ['encerrados', 'Encerrados']].map(([k, t]) => <button key={k} className={'pill' + (filtro === k ? ' on' : '')} onClick={() => setFiltro(k)}>{t}</button>)}</div>
+    {filtro === 'geral' ? <DashPacotes d={d} svc={svc} paraRenovar={paraRenovar} ir={setFiltro} /> : lista.length ? lista.map(p => { const faltam = p.sessions - p.done - p.scheduled; return <div key={p.id} className="card fis-pac">
       <div className="fis-pac-top"><span className="grow"><b className="t">{p.name}</b><small className="mute">{svc(p.service)} · {dataBR(p.start_day)} a {dataBR(p.end_day)}</small></span>
         <span className="fis-st" style={{ color: p.status === 'ativo' ? 'var(--fis)' : STATUS[p.status]?.[1] }}>{p.status === 'ativo' ? 'Ativo' : STATUS[p.status]?.[0]}</span></div>
       <Barra p={p.progress} cor="var(--fis)" />
@@ -270,6 +278,9 @@ function Pacotes({ d, svc, recarregar, agendar }) {
         {['ativo', 'concluido'].includes(p.status) && <button className={'mini' + (p.paid ? ' ok' : '')} onClick={() => patch(p, { paid: !p.paid }, p.paid ? 'Marcado como não pago.' : 'Pagamento registrado!')}>{p.paid ? <><Check size={15} /> Pago</> : 'Marcar pago'}</button>}
         {!p.paid && ['ativo', 'concluido'].includes(p.status) && <a className="mini" href={wa(p.phone, MSG.cobranca(p, p.price != null ? brl(p.price) : ''))} target="_blank" rel="noopener">Cobrar</a>}
         {p.status === 'pendente' && <><button className="mini ok" onClick={() => patch(p, { status: 'ativo' }, 'Pacote aceito!')}><Check size={15} /> Aceitar</button><button className="mini" onClick={() => patch(p, { status: 'recusado' }, 'Pacote recusado.')}>Recusar</button></>}
+        {p.scheduled > 0 && <a className="mini" href={wa(p.phone, MSG.calendario(p, p.sessionsList, svc(p.service)))} target="_blank" rel="noopener"><MessageCircle size={15} /> Enviar datas</a>}
+        {paraRenovar(p) && <><a className="mini ok" href={wa(p.phone, MSG.renovacao(p, svc(p.service), p.price != null ? brl(p.price) : ''))} target="_blank" rel="noopener"><MessageCircle size={15} /> Oferecer renovação</a>
+          <button className="mini" onClick={() => renovar(p)}><Plus size={15} /> Agendar renovação</button></>}
         <a className="mini" href={wa(p.phone)} target="_blank" rel="noopener" aria-label="WhatsApp"><MessageCircle size={15} /></a>
         <button className="mini" onClick={() => { setConf(false); setEd(p); }} aria-label="Editar pacote"><Pencil size={15} /></button>
       </div>
@@ -281,6 +292,42 @@ function Pacotes({ d, svc, recarregar, agendar }) {
     </>}</Sheet>
     <Sheet aberto={!!preco} fechar={() => setPreco(null)} titulo="Valor do pacote">{preco && <Formulario campos={[{ k: 'price', label: `Valor total (${preco.sessions} sessões)`, tipo: 'money', req: true }]} inicial={{ price: preco.price, id: preco.id }}
       salvar={v => { const p = preco; setPreco(null); patch(p, { price: v.price }, 'Valor salvo.'); }} />}</Sheet>
+  </>;
+}
+
+// Visão geral dos pacotes: números do momento, sessões das próximas semanas e cada pacote ativo
+function DashPacotes({ d, svc, paraRenovar, ir }) {
+  const h = hoje();
+  const ativos = d.pacotes.filter(p => p.status === 'ativo').sort((a, b) => a.end_day.localeCompare(b.end_day));
+  const pend = d.pacotes.filter(p => p.status === 'pendente');
+  const restantes = ativos.reduce((t, p) => t + p.sessions - p.done, 0), semData = ativos.reduce((t, p) => t + Math.max(0, p.sessions - p.done - p.scheduled), 0);
+  const receber = d.pacotes.filter(p => !p.paid && ['ativo', 'concluido'].includes(p.status));
+  const totalReceber = receber.reduce((t, p) => t + (p.price || 0), 0), fim7 = ativos.filter(p => p.daysLeft <= 7).length, renovar = d.pacotes.filter(paraRenovar).length;
+  const semanas = Array.from({ length: 4 }, (_, i) => { const ini = somaDias(h, i * 7), fim = somaDias(h, i * 7 + 6);
+    return { ini, fim, n: ativos.reduce((t, p) => t + (p.sessionsList || []).filter(x => x.status === 'confirmado' && x.slot.slice(0, 10) >= ini && x.slot.slice(0, 10) <= fim).length, 0) }; });
+  const maxS = Math.max(1, ...semanas.map(x => x.n));
+  const proxima = p => (p.sessionsList || []).filter(x => x.status === 'confirmado' && x.slot.slice(0, 10) >= h).sort((a, b) => a.slot.localeCompare(b.slot))[0];
+  return <>
+    <div className="indicadores">
+      <div className="ind ind-fis"><span>Pacotes ativos</span><b>{ativos.length}</b><small>{restantes} sessões por fazer{semData ? ` · ${semData} ainda sem data` : ' · todas com data'}{pend.length ? ` · ${pend.length} esperando aceite` : ''}</small></div>
+      <button className="ind" onClick={() => ir('receber')}><span>A receber</span><b className={totalReceber ? 'sol-t' : ''}>{brlCurto(totalReceber)}</b><small>{receber.length} pacote{receber.length === 1 ? '' : 's'} sem pagamento</small></button>
+      <button className="ind" onClick={() => ir('renovar')}><span>Para renovar</span><b>{renovar}</b><small>{fim7} terminando em 7 dias</small></button>
+    </div>
+    <h2>Sessões de pacote nas próximas semanas</h2>
+    <div className="card fis-semanas" role="img" aria-label={semanas.map(x => `${dataBR(x.ini)} a ${dataBR(x.fim)}: ${x.n} sessões`).join('; ')}>
+      {semanas.map((x, i) => <div key={x.ini} className="fis-sem" title={`${dataBR(x.ini)} a ${dataBR(x.fim)}: ${x.n} sessão(ões)`}>
+        <b>{x.n}</b><span className="fis-sem-b"><i style={{ height: `${x.n / maxS * 100}%` }} /></span><small>{i === 0 ? 'Esta semana' : dataBR(x.ini, { day: '2-digit', month: '2-digit' })}</small></div>)}
+    </div>
+    <h2>Pacotes ativos</h2>
+    {ativos.length ? <div className="card">{ativos.map(p => { const px = proxima(p), faltam = p.sessions - p.done - p.scheduled; return <div key={p.id} className="row fis-dash-row">
+      <span className="grow">
+        <span className="meta-r"><b className="t">{p.name}</b><span className={'fis-pago' + (p.paid ? ' ok' : '')}>{p.paid ? <><Check size={12} /> Pago</> : p.price != null ? `${brlCurto(p.price)} a receber` : 'Sem valor'}</span></span>
+        <small className="mute">{svc(p.service)}</small>
+        <span className="fis-dash-bar"><Barra p={p.progress} cor="var(--fis)" /><small><b>{p.done}/{p.sessions}</b> feitas</small></span>
+        <small className={p.daysLeft <= 7 ? 'sol-t' : 'mute'}>{px ? `Próxima: ${dataBR(px.slot.slice(0, 10), { weekday: 'short', day: 'numeric', month: 'short' })} ${px.slot.slice(11)}` : 'Sem próxima sessão marcada'} · {p.daysLeft ? `termina em ${p.daysLeft} dia${p.daysLeft === 1 ? '' : 's'}` : 'termina hoje'}{faltam > 0 ? ` · ${faltam} sem data` : ''}</small>
+      </span></div>; })}</div>
+      : <div className="card"><Vazio icone={Package} titulo="Nenhum pacote ativo" texto="Crie um pacote pelo + na aba Agenda." /></div>}
+    <p className="mute" style={{ fontSize: 13, margin: '0 4px 12px' }}>Toque em "Em andamento" para agendar sessões, editar ou cobrar cada pacote.</p>
   </>;
 }
 

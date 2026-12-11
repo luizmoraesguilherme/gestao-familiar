@@ -29,11 +29,11 @@ export function SlotRow({ valor, mudar, outros = [], n, remover }) {
 const PLANOS = [[1, 'Avulso'], [4, 'Pacote 4'], [8, 'Pacote 8'], [0, 'Outro']];
 
 // Novo agendamento: avulso, pacote novo ou sessões que faltam de um pacote
-export function NovoAgendamento({ servicos, precos, pacote, dia, cliente, fechar, pronto }) {
+export function NovoAgendamento({ servicos, precos, pacote, dia, cliente, servico, plano: planoIni, preco, fechar, pronto }) {
   const { avisar } = useApp();
   const faltam = pacote ? pacote.sessions - pacote.done - pacote.scheduled : 0;
-  const [c, setC] = useState({ name: cliente?.name || '', phone: cliente?.phone || '', address: cliente?.address || '', service: Object.keys(servicos)[0], forWhom: '', notes: '', price: '' });
-  const [plano, setPlano] = useState(1); const [outro, setOutro] = useState(10);
+  const [c, setC] = useState({ name: cliente?.name || '', phone: cliente?.phone || '', address: cliente?.address || '', service: servico || Object.keys(servicos)[0], forWhom: '', notes: '', price: preco != null ? String(preco).replace('.', ',') : '' });
+  const [plano, setPlano] = useState(planoIni ? ([1, 4, 8].includes(planoIni) ? planoIni : 0) : 1); const [outro, setOutro] = useState(planoIni && ![1, 4, 8].includes(planoIni) ? planoIni : 10);
   const total = pacote ? faltam : plano || Math.max(2, Number(outro) || 2);
   const [slots, setSlots] = useState(() => [dia ? `${dia}T` : '']);
   const [clientes, setClientes] = useState(null); const [modo, setModo] = useState(cliente ? 'escolhida' : 'buscar'); const [busca, setBusca] = useState('');

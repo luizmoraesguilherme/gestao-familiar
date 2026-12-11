@@ -24,6 +24,16 @@ export const MSG = {
     : `Olá, ${primeiro(bs[0].name)}! Aqui é a Gabriela, fisioterapeuta. Suas sessões de ${svc.toLowerCase()} estão marcadas:\n${bs.map(b => `• ${diaCurto(b.slot.slice(0, 10))} às ${b.slot.slice(11)}`).join('\n')}\nQualquer coisa, é só me chamar por aqui.`,
   remarcado: (b) => `Olá, ${primeiro(b.name)}! Aqui é a Gabriela. Seu atendimento foi remarcado para ${diaLongo(b.slot.slice(0, 10)).toLowerCase()}, às ${b.slot.slice(11)}. Se não puder nesse horário, me avisa por aqui.`,
   cancelado: (b) => `Olá, ${primeiro(b.name)}! Aqui é a Gabriela. Precisei desmarcar o atendimento de ${diaLongo(b.slot.slice(0, 10)).toLowerCase()}, às ${b.slot.slice(11)}. Vamos ver outro horário?`,
+  calendario: (p, sessoes, svc) => {
+    const prox = sessoes.filter(x => x.status === 'confirmado' || x.status === 'pendente').sort((a, b) => a.slot.localeCompare(b.slot));
+    const feitas = sessoes.filter(x => x.status === 'concluido').length;
+    return `Olá, ${primeiro(p.name)}! Aqui é a Gabriela. Seguem as datas das suas sessões de ${svc.toLowerCase()}:\n${prox.map(x => `• ${diaCurto(x.slot.slice(0, 10))} às ${x.slot.slice(11)}`).join('\n')}\n${feitas ? `Já fizemos ${feitas} de ${p.sessions}. ` : ''}Se precisar mudar algum horário, me avisa por aqui. 😊`;
+  },
+  proximas: (nome, bs, svc) => `Olá, ${primeiro(nome)}! Aqui é a Gabriela. Seus próximos atendimentos:\n${bs.map(x => `• ${diaCurto(x.slot.slice(0, 10))} às ${x.slot.slice(11)} (${svc(x.service).toLowerCase()})`).join('\n')}\nQualquer coisa, é só me chamar por aqui.`,
+  renovacao: (p, svc, valor) => {
+    const faltam = p.sessions - p.done;
+    return `Olá, ${primeiro(p.name)}! Aqui é a Gabriela. ${faltam > 0 ? `Seu pacote de ${svc.toLowerCase()} está chegando ao fim (${faltam === 1 ? 'falta 1 sessão' : `faltam ${faltam} sessões`}).` : `Seu pacote de ${svc.toLowerCase()} terminou. Foi muito bom acompanhar sua evolução!`} Quer renovar por mais ${p.sessions} sessões${valor ? ` (${valor})` : ''}? Posso já reservar os mesmos dias e horários. 😊`;
+  },
   cobranca: (p, valor) => `Olá, ${primeiro(p.name)}! Aqui é a Gabriela. Passando para lembrar do pagamento do pacote de ${p.sessions} sessões${valor ? ` (${valor})` : ''}. Pode ser por Pix. Obrigada! 😊`
 };
 
