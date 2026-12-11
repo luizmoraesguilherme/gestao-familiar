@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Copy, MessageCircle, QrCode, Trash2, Wallet } from 'lucide-react';
+import { Check, Copy, MessageCircle, QrCode, Repeat, Trash2, Wallet } from 'lucide-react';
 import { encode } from 'uqr';
 import { useApp } from '../store.jsx';
 import { Barra } from '../ui.jsx';
 import { brl, dataBR, hoje } from '../util.js';
-import { fisio, wa, MSG, METODOS, nomeMetodo, valor, emReais, oquePacote, oqueAvulso, CFG } from './fisio-util.js';
+import { fisio, wa, MSG, METODOS, nomeMetodo, valor, emReais, oquePacote, oqueAvulso, CFG, cobrancaDoDia } from './fisio-util.js';
 import { chavePix, pixCopiaECola } from './pix.js';
 
 const r2 = n => Math.round(n * 100) / 100;
@@ -133,6 +133,7 @@ export function Concluir({ b, svc, editar, fechar, pronto }) {
   const [metodo, setMetodo] = useState(null);
   const [env, setEnv] = useState(false); const [feito, setFeito] = useState(null);
   const avulso = !b.package_id;
+  const cobPacote = b.pkg ? cobrancaDoDia(b, svc) : null;
   const total = valor(preco);
   const falta = avulso && total != null ? Math.max(0, r2(total - (b.paidAmount || 0))) : 0;
   const salvar = async e => {
@@ -160,9 +161,11 @@ export function Concluir({ b, svc, editar, fechar, pronto }) {
       {falta > 0 && <div className="campo"><label>Já recebeu {brl(falta)}?</label><div className="pills">
         {[[null, 'Depois'], ...METODOS.filter(m => m[0] !== 'outro')].map(([k, t]) => <button type="button" key={String(k)} className={'pill' + (metodo === k ? ' on' : '')} onClick={() => setMetodo(k)}>{t}</button>)}</div></div>}
       {falta > 0 && metodo === 'pix' && <PixBloco v={falta} phone={b.phone} {...pixDe({ tipo: 'avulso', id: b.id, slot: b.slot })} />}
+      {falta > 0 && metodo === null && <a className="btn leve grande" href={wa(b.phone, MSG.cobranca(b.name, oqueAvulso(b), brl(falta)))} target="_blank" rel="noopener"><MessageCircle size={18} /> Mandar o Pix de {brl(falta)} no WhatsApp</a>}
       {b.paidAmount > 0 && !falta && <p className="fis-tudo-pago"><Check size={18} /> Já está pago.</p>}
     </>}
     {!editar && b.pkg && <p className="mute" style={{ margin: 0 }}>{b.pkg.paid ? 'O pacote já está pago.' : b.pkg.balance ? `Falta receber ${brl(b.pkg.balance)} do pacote. Dá para registrar na aba Pacotes.` : ''}</p>}
+    {!editar && cobPacote && <a className="btn leve grande" href={wa(b.phone, cobPacote.msg)} target="_blank" rel="noopener">{cobPacote.rot === 'Pix' ? <><Wallet size={18} /> Mandar o Pix do pacote no WhatsApp</> : <><Repeat size={18} /> Oferecer a renovação no WhatsApp</>}</a>}
     <div className="acts"><button className="btn btn-fis" disabled={env}><Check size={18} /> {env ? 'Salvando…' : editar ? 'Salvar evolução' : 'Concluir atendimento'}</button></div>
   </form>;
 }

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, HeartPulse, Lock, Check, X, MessageCircle, MapPin, CalendarOff, Package, Users, Plus, Search, ChevronRight, Clock, CalendarDays, List, Bell, Pencil, Trash2, Settings, Navigation, Cake, UserX, Wallet, CalendarPlus } from 'lucide-react';
+import { ArrowLeft, HeartPulse, Lock, Check, X, MessageCircle, MapPin, CalendarOff, Package, Users, Plus, Search, ChevronRight, Clock, CalendarDays, List, Bell, Pencil, Trash2, Settings, Navigation, Cake, UserX, Wallet, CalendarPlus, Repeat } from 'lucide-react';
 import { api, useApp } from '../store.jsx';
 import { Abas, Avatar, Barra, Formulario, Sheet, Vazio } from '../ui.jsx';
 import { brl, brlCurto, dataBR, hoje, ym } from '../util.js';
-import { STATUS, somaDias, wa, waze, primeiro, diaLongo, fisio, fone, MSG, CFG, setCFG, aniversario, oquePacote, lembreteEnviado, marcarLembrete } from './fisio-util.js';
+import { STATUS, somaDias, wa, waze, primeiro, diaLongo, fisio, fone, MSG, CFG, setCFG, aniversario, oquePacote, lembreteEnviado, marcarLembrete, setPRECOS, precoRenovacao, cobrancaDoDia } from './fisio-util.js';
 import { NovoAgendamento, Atendimento, Calendario } from './FisioAgenda.jsx';
 import { Financeiro } from './FisioFinanceiro.jsx';
 import { Anamnese, ResumoAnamnese } from './FisioAnamnese.jsx';
@@ -99,6 +99,7 @@ function Painel({ ajustes, setAjustes }) {
         fisio(`bookings?status=pendente,confirmado&from=${somaDias(h, -21)}&to=${somaDias(h, 60)}`),
         fisio('packages'), fisio('blocks'), fisio('prices'), fisio('settings').catch(() => null), fisio('finance').catch(() => null)]);
       if (ajs) setCFG(ajs.settings);
+      setPRECOS(precos.prices);
       const servicos = Object.fromEntries(precos.services.map(s => [s.id, s.name]));
       setD({ agenda: ag.bookings, pacotes: pac.packages, resumo: pac.summary, folgas: folgas.blocks, servicos, precos: precos.prices, fin }); setErro(null);
     } catch (e) { setErro(e); }
@@ -163,10 +164,11 @@ function Painel({ ajustes, setAjustes }) {
     </button>
     <div className="fis-acts">{acoes}</div>
   </div>;
-  const AcoesDia = ({ b, dd }) => <>
+  const AcoesDia = ({ b, dd }) => { const cob = dd === h && b.status === 'confirmado' ? cobrancaDoDia(b, svc(b.service)) : null; return <>
     <a className="mini" href={wa(b.phone, MSG.lembrete(b, svc(b.service), h))} target="_blank" rel="noopener" aria-label="Lembrete no WhatsApp" onClick={() => { marcarLembrete(b.id); setTimeout(() => refazer(x => x + 1), 300); }}><MessageCircle size={15} /></a>
+    {cob && <a className="mini" href={wa(b.phone, cob.msg)} target="_blank" rel="noopener" aria-label={cob.rot === 'Pix' ? 'Mandar o Pix no WhatsApp' : 'Oferecer renovação no WhatsApp'}>{cob.rot === 'Pix' ? <Wallet size={15} /> : <Repeat size={15} />} {cob.rot}</a>}
     {dd <= h && b.status === 'confirmado' && <button className="mini ok" onClick={() => setConcluir(b)}><Check size={15} /> Feito</button>}
-  </>;
+  </>; };
   const TituloDia = ({ dd }) => <h2 className="fis-h2"><span>{dd === h ? 'Hoje' : dd === amanha ? 'Amanhã' : diaLongo(dd)}{folgas.has(dd) && <span className="chip-s fis-folga">folga</span>}</span>
     {dd === h && proxParada && <a className="mini" href={waze(proxParada.address)} target="_blank" rel="noopener" aria-label={`Ir com o Waze até ${proxParada.name}`}><Navigation size={14} /> Ir até {primeiro(proxParada.name)}</a>}</h2>;
 
@@ -310,7 +312,7 @@ function Pacotes({ d, svc, recarregar, agendar, renovar }) {
   const { avisar } = useApp();
   const h = hoje();
   // Renovação usa o preço atual da tabela (pacote com o mesmo número de sessões); sem tabela, o valor do pacote atual
-  const precoRenovar = p => d.precos?.[p.service]?.['pacote' + p.sessions] ?? p.price ?? null;
+  const precoRenovar = p => precoRenovacao(p.service, p.sessions, p.price);
   const [filtro, setFiltro] = useState('geral'); const [preco, setPreco] = useState(null); const [pag, setPag] = useState(null);
   const lista = useMemo(() => d.pacotes.filter(p => filtro === 'abertos' ? ['ativo', 'pendente'].includes(p.status) : filtro === 'renovar' ? paraRenovar(p) : filtro === 'receber' ? !p.paid && ['ativo', 'concluido'].includes(p.status) : ['concluido', 'cancelado', 'recusado'].includes(p.status)), [d, filtro]);
   const nRenovar = d.pacotes.filter(paraRenovar).length, nReceber = d.pacotes.filter(p => !p.paid && ['ativo', 'concluido'].includes(p.status)).length;
