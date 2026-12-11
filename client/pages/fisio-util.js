@@ -1,5 +1,6 @@
 import { api } from '../store.jsx';
 import { iso, pd, waze } from '../util.js';
+import { chavePix } from './pix.js';
 
 export const STATUS = { pendente: ['Aguardando', '#c77d00'], confirmado: ['Confirmado', 'var(--fis)'], concluido: ['Feito', 'var(--ok)'], faltou: ['Faltou', 'var(--erro)'], recusado: ['Recusado', 'var(--erro)'], cancelado: ['Desmarcado', 'var(--mute)'] };
 export const METODOS = [['pix', 'Pix'], ['dinheiro', 'Dinheiro'], ['cartao', 'Cartão'], ['outro', 'Outro']];
@@ -37,7 +38,10 @@ export const setCFG = s => Object.assign(CFG, s || {});
 const nome = () => primeiro(CFG.nome) || 'Gabriela';
 const assinatura = () => `${nome()}, fisioterapeuta${CFG.crefito ? ` (CREFITO ${CFG.crefito})` : ''}`;
 const regra = () => Number(CFG.antecedencia) > 0 ? `\nSe precisar remarcar, me avise com ${CFG.antecedencia}h de antecedência.` : '';
-const pix = () => CFG.pix ? `Minha chave Pix: ${CFG.pix}` : 'Pode ser por Pix.';
+// Cobrança e renovação saem como aviso automático (impessoal), com valor e chave Pix
+const chaveTxt = () => { const k = chavePix(CFG.pix); return CFG.pix ? `🔑 Chave Pix${k ? ` (${k.tipo})` : ''}: ${CFG.pix.trim()}` : '💬 Responda esta mensagem para receber a chave Pix.'; };
+const rodape = () => `_Mensagem automática da agenda de ${assinatura()}._`;
+const linhas = l => l.filter(x => x != null).join('\n');
 
 // Mensagens prontas de WhatsApp (a Gabi envia do celular dela com um toque)
 const quando = (slot, hoje) => { const d = slot.slice(0, 10); return d === hoje ? 'hoje' : d === somaDias(hoje, 1) ? 'amanhã' : diaLongo(d).toLowerCase(); };
@@ -55,12 +59,20 @@ export const MSG = {
     return `Olá, ${primeiro(p.name)}! Aqui é a ${nome()}. Seguem as datas das suas sessões de ${svc.toLowerCase()}:\n${prox.map(x => `• ${diaCurto(x.slot.slice(0, 10))} às ${x.slot.slice(11)}`).join('\n')}\n${feitas ? `Já fizemos ${feitas} de ${p.sessions}. ` : ''}Se precisar mudar algum horário, me avisa por aqui. 😊`;
   },
   proximas: (n, bs, svc) => `Olá, ${primeiro(n)}! Aqui é a ${nome()}. Seus próximos atendimentos:\n${bs.map(x => `• ${diaCurto(x.slot.slice(0, 10))} às ${x.slot.slice(11)} (${svc(x.service).toLowerCase()})`).join('\n')}\nQualquer coisa, é só me chamar por aqui.`,
+  // v: valor do novo pacote (tabela de preços), já formatado
   renovacao: (p, svc, v) => {
     const faltam = p.remaining ?? p.sessions - p.done;
-    return `Olá, ${primeiro(p.name)}! Aqui é a ${nome()}. ${faltam > 0 ? `Seu pacote de ${svc.toLowerCase()} está chegando ao fim (${faltam === 1 ? 'falta 1 sessão' : `faltam ${faltam} sessões`}).` : `Seu pacote de ${svc.toLowerCase()} terminou. Foi muito bom acompanhar sua evolução!`} Quer renovar por mais ${p.sessions} sessões${v ? ` (${v})` : ''}? Posso já reservar os mesmos dias e horários. 😊`;
+    return linhas(['🤖 *Aviso automático de renovação*', '',
+      `Olá, ${primeiro(p.name)}! ${faltam > 0 ? `Seu pacote de ${svc.toLowerCase()} está terminando: ${faltam === 1 ? 'falta 1 sessão' : `faltam ${faltam} sessões`}.` : `Seu pacote de ${svc.toLowerCase()} chegou ao fim.`}`, '',
+      'Para renovar e manter seus dias e horários:',
+      `📦 Novo pacote: ${p.sessions} sessões`, v ? `💰 Valor: *${v}*` : null, chaveTxt(), '',
+      'Depois do pagamento, é só responder esta mensagem que já reservamos as próximas datas.', rodape()]);
   },
-  // oque: "do pacote de 8 sessões", "do atendimento de 12/12"…
-  cobranca: (n, oque, v) => `Olá, ${primeiro(n)}! Aqui é a ${nome()}. Passando para lembrar do pagamento ${oque}${v ? `: ${v}` : ''}. ${pix()} Obrigada! 😊`,
+  // oque: "do pacote de 8 sessões", "do atendimento de 12/12", "dos seus atendimentos"; o: { pago, total } já formatados
+  cobranca: (n, oque, v, o = {}) => linhas(['🤖 *Aviso automático de pagamento*', '',
+    `Olá, ${primeiro(n)}! Consta em aberto o pagamento ${oque}.`, '',
+    `💰 Valor${o.pago ? ' em aberto' : ''}: *${v}*`, o.pago ? `✅ Já pago: ${o.pago}${o.total ? ` de ${o.total}` : ''}` : null, chaveTxt(), '',
+    'Se já pagou, é só desconsiderar este aviso.', rodape()]),
   recibo: (n, v, metodo, oque, falta) => `Olá, ${primeiro(n)}! Recebi ${v}${COMO[metodo] ? ` ${COMO[metodo]}` : ''}, referente ${oque.replace(/^do /, 'ao ')}. ${falta ? `Fica faltando ${falta}.` : 'Está tudo pago.'} Obrigada! 😊\n${assinatura()}`,
   aniversario: (n) => `Feliz aniversário, ${primeiro(n)}! 🎉 Que seu novo ano venha com muita saúde, disposição e alegria. Um abraço carinhoso da ${nome()}.`,
   saudade: (n) => `Olá, ${primeiro(n)}! Aqui é a ${nome()}. Faz um tempinho que a gente não se vê. Como você está? Se quiser retomar os atendimentos, tenho horários nesta semana. 😊`

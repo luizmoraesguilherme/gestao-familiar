@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { fisio, setCFG, emReais } from './fisio-util.js';
+import { chavePix } from './pix.js';
 
 const PLANOS = [['avulso', 'Avulso'], ['pacote4', 'Pacote 4'], ['pacote8', 'Pacote 8']];
 
@@ -31,13 +32,17 @@ export function Ajustes({ fechar, mudou }) {
   };
   if (!v || !precos) return <p className="mute">Carregando…</p>;
   const falta = v.falta_conta !== '0';
+  const kp = chavePix(v.pix);
   return <form className="form" onSubmit={salvar}>
     <b className="fis-sec">Nas mensagens de WhatsApp</b>
     <div className="dois-campos">
       <div className="campo"><label htmlFor="aj_nome">Seu nome</label><input id="aj_nome" value={v.nome} placeholder="Gabriela" onChange={e => set('nome', e.target.value)} /></div>
       <div className="campo"><label htmlFor="aj_cref">CREFITO</label><input id="aj_cref" value={v.crefito} placeholder="Ex.: 123456-F" onChange={e => set('crefito', e.target.value)} /></div>
     </div>
-    <div className="campo"><label htmlFor="aj_pix">Chave Pix (vai junto na cobrança)</label><input id="aj_pix" value={v.pix} placeholder="Celular, e-mail, CPF ou chave aleatória" onChange={e => set('pix', e.target.value)} /></div>
+    <div className="campo"><label htmlFor="aj_pix">Chave Pix</label><input id="aj_pix" value={v.pix} placeholder="CNPJ, e-mail, celular ou chave aleatória" onChange={e => set('pix', e.target.value)} />
+      <small className={v.pix && !kp ? 'sol-t' : 'mute'}>{!v.pix ? 'Vai nas cobranças do WhatsApp, no QR e no Pix copia e cola.'
+        : kp ? `Reconheci: ${kp.tipo}. Vai nas cobranças, no QR e no Pix copia e cola.${kp.tipo === 'CPF' ? ' Se for celular, escreva com espaço depois do DDD (11 98765-4321).' : ''}`
+        : 'Não reconheci essa chave. Celular: com DDD (11 98765-4321). CNPJ ou CPF: com ou sem pontos. E-mail ou chave aleatória: igual ao banco.'}</small></div>
 
     <b className="fis-sec">Agenda</b>
     <div className="campo"><label>Intervalo mínimo entre atendimentos (deslocamento)</label>

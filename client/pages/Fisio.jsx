@@ -238,7 +238,7 @@ function Clientes({ abrir, nova, versao }) {
     const an = proxAniv(c, h);
     if (filtro === 'aniv' && an) return { txt: an.dias === 0 ? `Faz ${an.idade} anos hoje!` : `Faz ${an.idade} anos em ${dataBR(an.dia)}${an.dias === 1 ? ' (amanhã)' : ''}`, msg: MSG.aniversario(c.name), rot: 'Parabéns' };
     if (filtro === 'sumidas') return { txt: `Última sessão há ${c.daysSince} dias · ${c.done} feita${c.done === 1 ? '' : 's'}`, msg: MSG.saudade(c.name), rot: 'Chamar' };
-    if (filtro === 'devendo') return { txt: `${brl(c.toReceive)} em aberto`, msg: MSG.cobranca(c.name, 'em aberto', brl(c.toReceive)), rot: 'Cobrar' };
+    if (filtro === 'devendo') return { txt: `${brl(c.toReceive)} em aberto`, msg: MSG.cobranca(c.name, 'dos seus atendimentos', brl(c.toReceive)), rot: 'Cobrar' };
     return { txt: `${c.done} atendimento${c.done === 1 ? '' : 's'} feito${c.done === 1 ? '' : 's'}${c.missed ? ` · ${c.missed} falta${c.missed > 1 ? 's' : ''}` : ''}${c.nextSlot ? ` · próximo ${dataBR(c.nextSlot.slice(0, 10))} ${c.nextSlot.slice(11)}` : ''}${c.packagesActive ? ' · pacote ativo' : ''}` };
   };
   return <>
@@ -309,6 +309,8 @@ const ChipPago = ({ p, onClick }) => <button type="button" className={'fis-pago'
 function Pacotes({ d, svc, recarregar, agendar, renovar }) {
   const { avisar } = useApp();
   const h = hoje();
+  // Renovação usa o preço atual da tabela (pacote com o mesmo número de sessões); sem tabela, o valor do pacote atual
+  const precoRenovar = p => d.precos?.[p.service]?.['pacote' + p.sessions] ?? p.price ?? null;
   const [filtro, setFiltro] = useState('geral'); const [preco, setPreco] = useState(null); const [pag, setPag] = useState(null);
   const lista = useMemo(() => d.pacotes.filter(p => filtro === 'abertos' ? ['ativo', 'pendente'].includes(p.status) : filtro === 'renovar' ? paraRenovar(p) : filtro === 'receber' ? !p.paid && ['ativo', 'concluido'].includes(p.status) : ['concluido', 'cancelado', 'recusado'].includes(p.status)), [d, filtro]);
   const nRenovar = d.pacotes.filter(paraRenovar).length, nReceber = d.pacotes.filter(p => !p.paid && ['ativo', 'concluido'].includes(p.status)).length;
@@ -331,10 +333,10 @@ function Pacotes({ d, svc, recarregar, agendar, renovar }) {
         {['ativo', 'concluido'].includes(p.status) && (p.paid ? <button className="mini ok" onClick={() => receber(p)}><Check size={15} /> Pago</button>
           : <button className="mini ok" onClick={() => receber(p)}><Wallet size={15} /> {p.price == null ? 'Definir valor' : `Receber ${brlCurto(p.balance)}`}</button>)}
         {p.price != null && <button className="mini" onClick={() => setPreco(p)}>{brl(p.price)}</button>}
-        {!p.paid && p.balance > 0 && ['ativo', 'concluido'].includes(p.status) && <a className="mini" href={wa(p.phone, MSG.cobranca(p.name, oquePacote(p), brl(p.balance)))} target="_blank" rel="noopener">Cobrar</a>}
+        {!p.paid && p.balance > 0 && ['ativo', 'concluido'].includes(p.status) && <a className="mini" href={wa(p.phone, MSG.cobranca(p.name, oquePacote(p), brl(p.balance), { pago: p.paidAmount > 0 ? brl(p.paidAmount) : null, total: p.price != null ? brl(p.price) : null }))} target="_blank" rel="noopener">Cobrar</a>}
         {p.status === 'pendente' && <><button className="mini ok" onClick={() => patch(p, { status: 'ativo' }, 'Pacote aceito!')}><Check size={15} /> Aceitar</button><button className="mini" onClick={() => patch(p, { status: 'recusado' }, 'Pacote recusado.')}>Recusar</button></>}
         {p.scheduled > 0 && <a className="mini" href={wa(p.phone, MSG.calendario(p, p.sessionsList, svc(p.service)))} target="_blank" rel="noopener"><MessageCircle size={15} /> Enviar datas</a>}
-        {paraRenovar(p) && <><a className="mini ok" href={wa(p.phone, MSG.renovacao(p, svc(p.service), p.price != null ? brl(p.price) : ''))} target="_blank" rel="noopener"><MessageCircle size={15} /> Oferecer renovação</a>
+        {paraRenovar(p) && <><a className="mini ok" href={wa(p.phone, MSG.renovacao(p, svc(p.service), precoRenovar(p) != null ? brl(precoRenovar(p)) : ''))} target="_blank" rel="noopener"><MessageCircle size={15} /> Oferecer renovação</a>
           <button className="mini" onClick={() => renovar(p)}><Plus size={15} /> Agendar renovação</button></>}
         <a className="mini" href={wa(p.phone)} target="_blank" rel="noopener" aria-label="WhatsApp"><MessageCircle size={15} /></a>
         <button className="mini" onClick={() => { setConf(false); setEd(p); }} aria-label="Editar pacote"><Pencil size={15} /></button>

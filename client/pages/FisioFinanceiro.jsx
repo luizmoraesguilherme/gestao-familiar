@@ -65,7 +65,7 @@ export function Financeiro({ svc, abrirAjustes, versao }) {
         <span className="meta-r"><b className="t">{x.name}</b><span className="val sol-t">{brl(x.balance)}</span></span>
         <small className="mute">{x.kind === 'pacote' ? `Pacote de ${x.sessions} sessões · ${svc(x.service)}` : `Atendimento de ${dataBR(x.day)} · ${svc(x.service)}`}{x.paid ? ` · já pagou ${brlCurto(x.paid)}` : ''}</small>
         <span className="fis-pac-acts"><button className="mini ok" onClick={() => setPag({ tipo: x.kind, id: x.id, name: x.name, phone: x.phone, price: x.price, sessions: x.sessions, slot: x.slot })}><Wallet size={15} /> Receber</button>
-          <a className="mini" href={wa(x.phone, MSG.cobranca(x.name, x.kind === 'pacote' ? oquePacote(x) : oqueAvulso(x), brl(x.balance)))} target="_blank" rel="noopener"><MessageCircle size={15} /> Cobrar {primeiro(x.name)}</a></span></div>)
+          <a className="mini" href={wa(x.phone, MSG.cobranca(x.name, x.kind === 'pacote' ? oquePacote(x) : oqueAvulso(x), brl(x.balance), { pago: x.paid > 0 ? brl(x.paid) : null, total: x.price != null ? brl(x.price) : null }))} target="_blank" rel="noopener"><MessageCircle size={15} /> Cobrar {primeiro(x.name)}</a></span></div>)
         : <Vazio icone={Wallet} titulo="Nada para receber" texto="Todo atendimento feito e todo pacote ativo está pago." />}</div>
 
       <h2>Últimos meses</h2>
