@@ -1,0 +1,43 @@
+# Projeto "proxy" no VPS: Caddy único (80/443) para todos os sites, na rede "edge".
+# Variáveis: PUBLIC_HOST (Bling MCP), N8N_PUBLIC_HOST, LOJA_HOST, FAMILIA_HOST
+# Os volumes de certificado são os que já existiam no projeto mio-bling-mcp.
+name: proxy
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST}
+      N8N_PUBLIC_HOST: ${N8N_PUBLIC_HOST}
+      LOJA_HOST: ${LOJA_HOST}
+      FAMILIA_HOST: ${FAMILIA_HOST}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command:
+      - sh
+      - -c
+      - |
+        printf '%s\n' "$$PUBLIC_HOST {" "  reverse_proxy mio-bling-mcp-mcp-1:3000" "}" "$$N8N_PUBLIC_HOST {" "  reverse_proxy host.docker.internal:5678" "}" "$$LOJA_HOST {" "  encode gzip" "  reverse_proxy host.docker.internal:3200" "}" "www.$$LOJA_HOST {" "  redir https://$$LOJA_HOST{uri} permanent" "}" "$$FAMILIA_HOST {" "  encode gzip" "  reverse_proxy familia-app-1:3000" "}" > /etc/caddy/Caddyfile
+        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [edge]
+    mem_limit: 128m
+
+volumes:
+  caddy-data:
+    external: true
+    name: mio-bling-mcp_caddy-data
+  caddy-config:
+    external: true
+    name: mio-bling-mcp_caddy-config
+
+networks:
+  edge:
+    name: edge

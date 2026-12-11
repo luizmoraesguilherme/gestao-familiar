@@ -17,6 +17,6 @@ App para o casal organizar a vida: finanças (contas, lançamentos, orçamento, 
 3. Defina as variáveis de ambiente de `.env.example` (DB_HOST=127.0.0.1). As tabelas são criadas sozinhas na primeira vez.
 
 ## Como está publicado hoje (VPS Hostinger)
-- Projeto Docker `familia` no VPS (`deploy/docker-compose.yml`): baixa este repositório no commit indicado em `COMMIT`, instala, gera o build e sobe na porta 3300. Dados (SQLite) no volume `familia-data`.
-- HTTPS pelo Caddy do projeto `mio-bling-mcp` (variável `FAMILIA_HOST`), em https://familia.179-197-74-252.sslip.io
-- Para atualizar: trocar `COMMIT` no compose e recriar o projeto `familia`.
+- A cada push na `main`, o GitHub Actions roda os testes (`npm test`) e publica a imagem `ghcr.io/luizmoraesguilherme/gestao-familiar` (tags `latest` e o commit).
+- Projeto Docker `familia` no VPS (`deploy/docker-compose.yml`) usa essa imagem. Para atualizar, basta recriar o projeto (ele baixa a `latest`). Dados (SQLite + backups diários) no volume `familia-data`.
+- HTTPS pelo projeto `proxy` (`deploy/proxy.compose.yml`), um Caddy separado na rede `edge` que atende também o Bling MCP, o n8n e a loja. Endereço: https://familia.179-197-74-252.sslip.io
