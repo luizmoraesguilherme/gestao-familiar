@@ -44,6 +44,8 @@ export function Formulario({ campos, inicial = {}, salvar, apagar, textoSalvar =
           return <button type="button" key={val} className={'pill' + (v[c.k] === val ? ' on' : '')} onClick={() => set(c.k, val)}>{txt}</button>; })}</div>
       : c.tipo === 'membro' ? <div className="pills">{[...perfil.membros.map(m => [m.id, m.nome]), [null, 'Os dois']].map(([id, n]) =>
           <button type="button" key={String(id)} className={'pill' + ((v[c.k] ?? null) === id ? ' on' : '')} onClick={() => set(c.k, id)}>{n}</button>)}</div>
+      : c.tipo === 'multi' ? <div className="pills">{c.opts.map(([val, txt]) => { const sel = String(v[c.k] ?? '').split(',').filter(Boolean), on = sel.includes(val);
+          return <button type="button" key={val} className={'pill' + (on ? ' on' : '')} aria-pressed={on} onClick={() => set(c.k, (on ? sel.filter(x => x !== val) : [...sel, val]).join(','))}>{txt}</button>; })}</div>
       : c.tipo === 'bool' ? <button type="button" className={'toggle' + (v[c.k] ? ' on' : '')} onClick={() => set(c.k, !v[c.k])}><span className="tg"><Check size={14} /></span>{c.label}</button>
       : c.tipo === 'stars' ? <div className="stars">{[1, 2, 3, 4, 5].map(n => <button type="button" key={n} aria-label={n + ' estrelas'} onClick={() => set(c.k, v[c.k] === n ? 0 : n)}><Star size={28} fill={n <= (v[c.k] || 0) ? '#ffb020' : 'none'} color="#ffb020" /></button>)}</div>
       : c.tipo === 'textarea' ? <textarea id={'f_' + c.k} value={v[c.k] ?? ''} placeholder={c.ph} onChange={e => set(c.k, e.target.value)} />
@@ -68,7 +70,7 @@ export const Vazio = ({ icone: I, titulo, texto }) => <div className="vazio">{I 
 export const Barra = ({ p, cor }) => <div className="barra"><i style={{ width: Math.max(0, Math.min(100, p)) + '%', background: cor }} /></div>;
 export const Abas = ({ itens, valor, mudar }) => <div className="abas" role="tablist">{itens.map(([k, t]) =>
   <button key={k} role="tab" aria-selected={valor === k} className={valor === k ? 'on' : ''} onClick={() => mudar(k)}>{t}</button>)}</div>;
-export const Check2 = ({ on, onClick, label, cor }) => <button className={'chk' + (on ? ' on' : '')} style={on && cor ? { background: cor, borderColor: cor } : null} onClick={onClick} aria-label={label} aria-pressed={on}>{on && <Check size={16} strokeWidth={3.5} />}</button>;
+export const Check2 = ({ on, onClick, label, cor }) => <button type="button" className={'chk' + (on ? ' on' : '')} style={on && cor ? { background: cor, borderColor: cor } : null} onClick={onClick} aria-label={label} aria-pressed={on}>{on && <Check size={16} strokeWidth={3.5} />}</button>;
 
 export function Rosca({ dados, total, centro, sub }) {
   const R = 54, C = 2 * Math.PI * R; let acc = 0;

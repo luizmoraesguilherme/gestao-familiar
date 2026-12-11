@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { HeartPulse, Car, Target, Wrench, Receipt, CalendarDays, Pin, ChevronRight, Plus, ShoppingBasket, CalendarPlus, StickyNote, Wallet, Sparkles } from 'lucide-react';
+import { HeartPulse, Car, Target, Wrench, Receipt, CalendarDays, Pin, ChevronRight, Plus, ShoppingBasket, CalendarPlus, StickyNote, Wallet, Sparkles, Dumbbell, CookingPot } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { Avatar, Barra, Check2, Formulario, Sheet } from '../ui.jsx';
 import { brl, dataBR, dias, hoje, saudacao, tarefaStatus, manutStatus, prio, progressoObj } from '../util.js';
@@ -8,6 +8,9 @@ import { primeiro } from './fisio-util.js';
 import { F_LANC, avisoDuplicado } from './Financas.jsx';
 import { F_EV, F_REC } from './Agenda.jsx';
 import { AddCompra, Acabou } from './Compras.jsx';
+import { resumoCardapio } from './Cardapio.jsx';
+import { nomeTipo } from './cozinha.js';
+import { resumoTreino, nomeTreino, quandoFoi } from './treino-util.js';
 
 // Atalhos para anotar sem sair do Início
 const ATALHOS = [['gasto', 'Gasto', Wallet, 'var(--fin)'], ['compra', 'Compra', ShoppingBasket, 'var(--com)'], ['evento', 'Evento', CalendarPlus, 'var(--age)'], ['recado', 'Recado', StickyNote, '#e0a100']];
@@ -31,6 +34,7 @@ export default function Inicio() {
   const rotina = t.tarefas.filter(x => tarefaStatus(x).faltam <= 0);
   const recados = t.lembretes.filter(l => !l.feito && l.importante).slice(0, 3);
   const veic = id => t.veiculos.find(v => v.id === id);
+  const cd = resumoCardapio(t, h), tr = resumoTreino(t, perfil.user.id, h);
 
   const pagar = c => { editar('contas', c.id, { pago: true }); avisar(`${c.descricao}: paga!`, () => editar('contas', c.id, { pago: false })); };
   const salvarGasto = async d => { fechar(); const aviso = avisoDuplicado(t, d); if (await criar('lancamentos', d)) avisar(aviso || (d.tipo === 'receita' ? 'Entrada anotada.' : 'Gasto anotado.')); };
@@ -46,9 +50,13 @@ export default function Inicio() {
     ...t.eventos.filter(e => e.data && dias(e.data) >= 0 && dias(e.data) <= 7).map(e => ({ d: e.data, ico: CalendarDays, cor: 'var(--age)', t: e.titulo, s: [e.hora || 'Dia todo', e.local].filter(Boolean).join(' · '), href: '#/agenda' }))
   ].sort((a, b) => a.d.localeCompare(b.d)).slice(0, 7);
 
-  // O que pede atenção e não tem data: recados importantes, a pendência mais urgente, a rotina do dia e o objetivo mais próximo
+  // O que pede atenção hoje: recados importantes, cardápio do dia, treino da semana, a pendência mais urgente, a rotina e o objetivo mais próximo
   const olho = [
     ...recados.map(l => ({ k: 'r' + l.id, href: '#/agenda/recados', ico: Pin, cor: 'var(--erro)', t: l.texto, s: 'Recado importante', m: membro(l.user_id) })),
+    cd.hojeR.length > 0 && { k: 'ca', href: '#/compras/cardapio', ico: CookingPot, cor: 'var(--com)', t: cd.hojeR.map(r => `${nomeTipo(r.tipo)}: ${r.titulo}`).join(' · '),
+      s: 'Cardápio de hoje' + (cd.falta ? ` · ${cd.falta} ite${cd.falta > 1 ? 'ns' : 'm'} ainda na lista` : ''), m: membro(cd.hojeR.find(r => r.user_id)?.user_id) },
+    tr.usa && { k: 'tr', href: '#/treino', ico: Dumbbell, cor: 'var(--tre)', t: tr.feitos >= tr.meta ? `Meta de treino batida: ${tr.feitos} de ${tr.meta}` : `Treino: ${tr.feitos} de ${tr.meta} na semana`,
+      s: tr.hoje ? 'Você treinou hoje' : tr.fichaHoje ? `Hoje é dia de ${tr.fichaHoje.nome}` : tr.ultimo ? `Último: ${nomeTreino(tr.ultimo.tipo).toLowerCase()} ${quandoFoi(tr.ultimo.data)}` : 'Toque para anotar o primeiro' },
     pendOlho && { k: 'p', href: '#/tarefas', ico: Wrench, cor: prio(pendOlho.prioridade).cor, t: pendOlho.titulo, s: `Casa · ${prio(pendOlho.prioridade).nome}${pend.length > 1 ? ` · ${pend.length} pendências` : ''}`, m: membro(pendOlho.responsavel_id) },
     rotina.length > 0 && { k: 'ro', href: '#/tarefas/rotina', ico: Sparkles, cor: 'var(--tar)', t: rotina.length === 1 ? rotina[0].titulo : `${rotina.length} tarefas da rotina`, s: rotina.length === 1 ? 'Rotina da casa: hora de fazer' : rotina.slice(0, 3).map(x => x.titulo).join(', ') },
     objTop && { k: 'o', href: '#/objetivos', ico: Target, cor: 'var(--obj)', t: objTop.o.nome, s: objTop.prox ? `Próximo passo: ${objTop.prox.titulo}` : 'Falta pouco!', p: objTop.p * 100 }

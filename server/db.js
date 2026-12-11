@@ -32,11 +32,18 @@ export const RECURSOS = {
   etapas:     { meta_id: 'i', titulo: 's', feito: 'b', ordem: 'i', responsavel_id: 'i', prazo: 'd' },
   eventos:    { titulo: 's', data: 'd', hora: 's', local: 's', descricao: 't', user_id: 'i' },
   lembretes:  { texto: 't', importante: 'b', feito: 'b', user_id: 'i' },
-  compras:    { nome: 's', qtd: 's', categoria: 's', feito: 'b' },
+  compras:    { nome: 's', qtd: 's', categoria: 's', feito: 'b', refeicao_id: 'i' },
   despensa:   { nome: 's', categoria: 's' },
   lugares:    { nome: 's', categoria: 's', endereco: 's', link: 's', nota: 't', status: 's', avaliacao: 'i' },
   tarefas:    { titulo: 's', responsavel_id: 'i', frequencia: 's', ultima_vez: 'd' },
-  pendencias: { titulo: 's', prioridade: 's', comodo: 's', responsavel_id: 'i', prazo: 'd', nota: 't', feito: 'b', feito_em: 'd' }
+  pendencias: { titulo: 's', prioridade: 's', comodo: 's', responsavel_id: 'i', prazo: 'd', nota: 't', feito: 'b', feito_em: 'd' },
+  // Cardápio: receitas guardadas e o que vai ter em cada refeição (os ingredientes vão para a lista de compras)
+  receitas:   { nome: 's', ingredientes: 't', modo: 't', link: 's' },
+  refeicoes:  { data: 'd', tipo: 's', titulo: 's', receita_id: 'i', ingredientes: 't', user_id: 'i', nota: 't' },
+  // Treino: fichas da academia, cada treino feito e a meta de vezes por semana de cada um
+  fichas:     { nome: 's', user_id: 'i', dias: 's', exercicios: 't' },
+  treinos:    { data: 'd', user_id: 'i', tipo: 's', ficha_id: 'i', duracao: 'i', distancia: 'n', nota: 't' },
+  treino_metas: { user_id: 'i', por_semana: 'i' }
 };
 
 export async function migrar() {

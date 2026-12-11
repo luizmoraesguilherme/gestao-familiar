@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus, ShoppingBasket, PackageOpen, Trash2, Pencil } from 'lucide-react';
 import { useApp } from '../store.jsx';
-import { Check2, Formulario, Sheet, Vazio } from '../ui.jsx';
+import { Abas, Check2, Formulario, Sheet, Vazio } from '../ui.jsx';
 import { CAT_COMPRAS } from '../util.js';
+import Cardapio, { origemCompra } from './Cardapio.jsx';
 
 const F_ITEM = [{ k: 'nome', label: 'Item', req: true }, { k: 'qtd', label: 'Quantidade', ph: 'Ex.: 2 pacotes' }, { k: 'categoria', label: 'Seção', tipo: 'select', opts: CAT_COMPRAS }];
 const norm = s => s.trim().toLowerCase();
@@ -47,7 +48,22 @@ export function Acabou({ editavel }) {
   </>;
 }
 
+const abaDoHash = () => location.hash.includes('cardapio') ? 'cardapio' : 'lista';
+
+// Uma aba só para comprar: a lista e o cardápio da semana (que enche a lista)
 export default function Compras() {
+  const [aba, setAba] = useState(abaDoHash);
+  useEffect(() => { const f = () => setAba(abaDoHash()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  const mudar = k => { setAba(k); history.replaceState(null, '', k === 'cardapio' ? '#/compras/cardapio' : '#/compras'); };
+  const { pend } = useCompras();
+  return <>
+    <header className="topo"><h1>Compras</h1>{aba === 'lista' && <span className="contador">{pend.length}</span>}</header>
+    <Abas itens={[['lista', 'Lista de compras'], ['cardapio', 'Cardápio da semana']]} valor={aba} mudar={mudar} />
+    {aba === 'cardapio' ? <Cardapio /> : <Lista />}
+  </>;
+}
+
+function Lista() {
   const { t, criar, editar, remover, avisar } = useApp();
   const { pend } = useCompras();
   const [form, setForm] = useState(null);
@@ -56,7 +72,6 @@ export default function Compras() {
   const grupos = CAT_COMPRAS.map(c => [c, pend.filter(i => (i.categoria || 'Outros') === c)]).filter(g => g[1].length);
 
   return <>
-    <header className="topo"><h1>Lista de compras</h1><span className="contador">{pend.length}</span></header>
     <AddCompra />
     <Acabou editavel />
 
@@ -64,7 +79,7 @@ export default function Compras() {
     {grupos.length ? <div className="card">{grupos.map(([c, itens]) => <div key={c} className="grupo"><div className="grupo-t">{c}<span>{itens.length}</span></div>
       {itens.map(i => <div key={i.id} className="row">
         <Check2 on={false} onClick={() => editar('compras', i.id, { feito: true })} label={'Peguei ' + i.nome} cor="var(--com)" />
-        <button className="grow txt" onClick={() => setForm(i)}><b className="t">{i.nome}</b>{i.qtd && <small className="mute">{i.qtd}</small>}</button></div>)}</div>)}</div>
+        <button className="grow txt" onClick={() => setForm(i)}><b className="t">{i.nome}</b>{(i.qtd || origemCompra(t, i)) && <small className="mute um">{[i.qtd, origemCompra(t, i)].filter(Boolean).join(' · ')}</small>}</button></div>)}</div>)}</div>
       : <div className="card"><Vazio icone={ShoppingBasket} titulo="Lista zerada" texto="Escreva acima ou toque num item frequente quando algo acabar." /></div>}
 
     {carrinho.length > 0 && <><h2 className="h2-acao">No carrinho <button className="mini" onClick={limpar}><Trash2 size={14} /> Limpar</button></h2>

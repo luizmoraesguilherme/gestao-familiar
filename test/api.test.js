@@ -78,3 +78,25 @@ test('objetivos com etapas', async () => {
   assert.equal(t.etapas[0].feito, true);
   assert.equal(t.metas[0].alvo, 8000);
 });
+
+test('cardápio liga a compra à refeição e treino guarda tudo', async () => {
+  const a = cliente(); await a('/auth/entrar', 'POST', { email: 'g@t.com', senha: '123456' });
+  const b = cliente(); await b('/auth/entrar', 'POST', { email: 'o@t.com', senha: '123456' });
+  const eu = (await a('/eu')).json.user.id;
+  const r = (await a('/receitas', 'POST', { nome: 'Strogonoff', ingredientes: '500 g de frango\n1 caixinha de creme de leite' })).json;
+  const ref = (await a('/refeicoes', 'POST', { data: '2026-12-15', tipo: 'jantar', titulo: 'Strogonoff', receita_id: r.id, ingredientes: r.ingredientes, user_id: eu })).json;
+  await a('/compras', 'POST', { nome: 'Frango', qtd: '500 g', categoria: 'Açougue', feito: false, refeicao_id: ref.id });
+  const f = (await a('/fichas', 'POST', { nome: 'Treino A', exercicios: 'Supino 4x10\nRemada 4x10', dias: '1,3,5', user_id: eu })).json;
+  await a('/treinos', 'POST', { data: '2026-12-11', tipo: 'academia', ficha_id: f.id, duracao: 50, distancia: '', user_id: eu });
+  await a('/treino_metas', 'POST', { user_id: eu, por_semana: 4 });
+  const t = (await a('/tudo')).json;
+  assert.equal(t.refeicoes[0].data, '2026-12-15');
+  assert.equal(t.compras.find(c => c.nome === 'Frango').refeicao_id, ref.id);
+  assert.equal(t.fichas[0].dias, '1,3,5');
+  assert.equal(t.treinos[0].duracao, 50);
+  assert.equal(t.treinos[0].distancia, null);
+  assert.equal(t.treino_metas[0].por_semana, 4);
+  const outro = (await b('/tudo')).json;
+  assert.equal(outro.refeicoes.length + outro.treinos.length + outro.receitas.length, 0);
+  assert.equal((await b(`/treinos/${t.treinos[0].id}`, 'PATCH', { duracao: 1 })).status, 404);
+});

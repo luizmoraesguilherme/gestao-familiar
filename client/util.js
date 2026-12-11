@@ -86,3 +86,14 @@ export function manutStatus(m, v) {
   if (k != null) partes.push(k < 0 ? `passou ${(-k).toLocaleString('pt-BR')} km` : `faltam ${k.toLocaleString('pt-BR')} km`);
   return { atrasada, breve, d, k, txt: partes.join(' ou ') || 'sem prazo definido' };
 }
+
+// Semana de segunda a domingo (cardápio e treino)
+export const DIAS_CURTOS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+export const somaDias = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return iso(d); };
+export const segunda = (s = hoje()) => { const d = pd(s); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return iso(d); };
+export const semana = s => Array.from({ length: 7 }, (_, i) => somaDias(segunda(s), i));
+export const rotuloSemana = s => { const ini = segunda(s), fim = somaDias(ini, 6);
+  return ini.slice(5, 7) === fim.slice(5, 7) ? `${Number(ini.slice(8))} a ${dataBR(fim, { day: 'numeric', month: 'short' }).replace('.', '')}` : `${dataBR(ini).replace('.', '')} a ${dataBR(fim).replace('.', '')}`; };
+export const diaSemana = s => dataBR(s, { weekday: 'long' }).split('-')[0];
+// "hoje", "amanhã", "terça" (até 6 dias), "ontem", "há 3 dias" ou a data
+export const quando = s => { const n = dias(s); return n === 0 ? 'hoje' : n === 1 ? 'amanhã' : n === -1 ? 'ontem' : n > 1 && n < 7 ? diaSemana(s) : n < -1 && n > -7 ? `há ${-n} dias` : dataBR(s).replace('.', ''); };
