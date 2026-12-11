@@ -36,12 +36,14 @@ export function NovoAgendamento({ servicos, precos, pacote, dia, cliente, fechar
   const [plano, setPlano] = useState(1); const [outro, setOutro] = useState(10);
   const total = pacote ? faltam : plano || Math.max(2, Number(outro) || 2);
   const [slots, setSlots] = useState(() => [dia ? `${dia}T` : '']);
-  const [clientes, setClientes] = useState([]); const [sug, setSug] = useState(false);
+  const [clientes, setClientes] = useState(null); const [modo, setModo] = useState(cliente ? 'escolhida' : 'buscar'); const [busca, setBusca] = useState('');
   const [env, setEnv] = useState(false); const [feito, setFeito] = useState(null);
-  useEffect(() => { if (!pacote) fisio('clients?sort=name').then(r => setClientes(r.clients)).catch(() => {}); }, [pacote]);
+  useEffect(() => { if (!pacote) fisio('clients?sort=name').then(r => { setClientes(r.clients); if (!r.clients.length && !cliente) setModo('nova'); }).catch(() => setClientes([])); }, [pacote, cliente]);
   useEffect(() => { setSlots(s => s.length > total ? s.slice(0, total) : s); }, [total]);
   const set = (k, v) => setC(s => ({ ...s, [k]: v }));
-  const achados = useMemo(() => { const t = c.name.trim().toLowerCase(); return t.length < 2 ? [] : clientes.filter(x => x.name.toLowerCase().includes(t) || String(x.phone).includes(t)).slice(0, 4); }, [c.name, clientes]);
+  const sem = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const achados = useMemo(() => { const t = sem(busca.trim()), dg = busca.replace(/\D/g, ''); return (clientes || []).filter(x => !t || sem(x.name).includes(t) || sem(x.address).includes(t) || (dg.length >= 3 && String(x.phone).replace(/\D/g, '').includes(dg))).slice(0, 30); }, [busca, clientes]);
+  const escolher = x => { setC(s => ({ ...s, name: x.name, phone: x.phone, address: x.address || '' })); setModo('escolhida'); };
   const svcId = pacote ? pacote.service : c.service, svc = servicos[svcId] || 'Atendimento';
   const precoSug = pacote ? null : precos?.[c.service]?.[plano === 1 ? 'avulso' : `pacote${plano}`];
   const repetir = () => { const base = slots.find(s => /T\d\d:\d\d$/.test(s)); if (!base) return avisar('Escolha o dia e o horário da primeira sessão.');
@@ -50,6 +52,7 @@ export function NovoAgendamento({ servicos, precos, pacote, dia, cliente, fechar
 
   const salvar = async e => {
     e.preventDefault();
+    if (!pacote && modo === 'buscar') return avisar('Escolha a cliente na lista ou cadastre uma nova.');
     if (!validos.length) return avisar('Escolha pelo menos um dia e horário.');
     setEnv(true);
     try {
@@ -69,11 +72,23 @@ export function NovoAgendamento({ servicos, precos, pacote, dia, cliente, fechar
 
   return <form className="form" onSubmit={salvar}>
     {pacote ? <div className="fis-pac-info"><b className="t">{pacote.name}</b><small className="mute">{svc} · {pacote.done + pacote.scheduled} de {pacote.sessions} sessões já marcadas · faltam {faltam}</small></div> : <>
-      <div className="campo fis-cli"><label htmlFor="n_nome">Cliente</label>
-        <input id="n_nome" required value={c.name} autoComplete="off" placeholder="Nome (busca quem já é cliente)" onChange={e => { set('name', e.target.value); setSug(true); }} />
-        {sug && achados.length > 0 && <div className="fis-sug">{achados.map(x => <button type="button" key={x.key} onClick={() => { setC(s => ({ ...s, name: x.name, phone: x.phone, address: x.address || '' })); setSug(false); }}><UserRound size={16} /> <b>{x.name}</b> <small className="mute">{fone(x.phone)}</small></button>)}</div>}</div>
-      <div className="campo"><label htmlFor="n_tel">WhatsApp</label><input id="n_tel" required inputMode="tel" value={c.phone} placeholder="(11) 99999-9999" onChange={e => set('phone', e.target.value)} /></div>
-      <div className="campo"><label htmlFor="n_end">Endereço</label><input id="n_end" required value={c.address} placeholder="Rua, número, bairro" onChange={e => set('address', e.target.value)} /></div>
+      <div className="campo"><label>Cliente</label>
+        <div className="abas fis-modo">{[['buscar', 'Já é cliente'], ['nova', 'Cliente nova']].map(([k, t]) => <button type="button" key={k} className={(modo === k || (k === 'buscar' && modo === 'escolhida')) ? 'on' : ''} onClick={() => { setModo(k); if (k === 'nova') setC(s => ({ ...s, name: '', phone: '', address: '' })); }}>{t}</button>)}</div>
+        {modo === 'escolhida' && <div className="fis-escolhida"><span className="av" style={{ width: 40, height: 40, background: 'var(--fis)', fontSize: 18 }}>{(c.name || '?')[0].toUpperCase()}</span>
+          <span className="grow"><b className="t">{c.name}</b><small className="mute">{fone(c.phone)}{c.address ? ` · ${c.address}` : ''}</small></span>
+          <button type="button" className="mini" onClick={() => { setModo('buscar'); setBusca(''); }}>Trocar</button></div>}
+        {modo === 'buscar' && <>
+          <input value={busca} autoFocus autoComplete="off" placeholder="Buscar por nome, telefone ou endereço" aria-label="Buscar cliente" onChange={e => setBusca(e.target.value)} />
+          <div className="fis-sug">{clientes == null ? <p className="mute" style={{ margin: 12 }}>Carregando clientes…</p> : achados.length ? achados.map(x => <button type="button" key={x.key} onClick={() => escolher(x)}><UserRound size={16} /> <span className="grow"><b>{x.name}</b> <small className="mute">{fone(x.phone)}</small></span></button>)
+            : <p className="mute" style={{ margin: 12 }}>Ninguém encontrado. <button type="button" className="mini" onClick={() => { setModo('nova'); setC(s => ({ ...s, name: busca, phone: '', address: '' })); }}>Cadastrar “{busca || 'nova'}”</button></p>}</div>
+        </>}
+      </div>
+      {modo === 'nova' && <>
+        <div className="campo"><label htmlFor="n_nome">Nome</label><input id="n_nome" required value={c.name} placeholder="Nome da cliente" onChange={e => set('name', e.target.value)} /></div>
+        <div className="campo"><label htmlFor="n_tel">WhatsApp</label><input id="n_tel" required inputMode="tel" value={c.phone} placeholder="(11) 99999-9999" onChange={e => set('phone', e.target.value)} /></div>
+        <div className="campo"><label htmlFor="n_end">Endereço</label><input id="n_end" required value={c.address} placeholder="Rua, número, bairro" onChange={e => set('address', e.target.value)} /></div>
+      </>}
+      {modo === 'escolhida' && <div className="campo"><label htmlFor="n_end">Endereço do atendimento</label><input id="n_end" required value={c.address} onChange={e => set('address', e.target.value)} /></div>}
       <div className="campo"><label>Atendimento</label><div className="pills">{Object.entries(servicos).map(([id, nome]) => <button type="button" key={id} className={'pill' + (c.service === id ? ' on' : '')} onClick={() => set('service', id)}>{nome}</button>)}</div></div>
       <div className="campo"><label>Tipo</label><div className="pills">{PLANOS.map(([v, t]) => <button type="button" key={v} className={'pill' + (plano === v ? ' on' : '')} onClick={() => setPlano(v)}>{t}</button>)}</div>
         {plano === 0 && <input type="number" inputMode="numeric" min="2" max="30" value={outro} onChange={e => setOutro(e.target.value)} aria-label="Quantas sessões" style={{ marginTop: 8 }} />}</div>
