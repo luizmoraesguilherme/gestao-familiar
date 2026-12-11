@@ -1,5 +1,5 @@
 # Etapa 1: instala dependências e gera o frontend
-FROM node:22-bookworm-slim AS build
+FROM node:22-bookworm AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --include=dev --no-audit --no-fund
