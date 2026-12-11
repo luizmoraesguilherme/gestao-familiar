@@ -1,15 +1,17 @@
-import { Target, Wrench, MapPin, UserRound, ChevronRight } from 'lucide-react';
+import { Target, Wrench, MapPin, UserRound, ChevronRight, Car } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { Avatar } from '../ui.jsx';
-import { progressoObj } from '../util.js';
+import { manutStatus, progressoObj } from '../util.js';
 
 export default function Mais() {
   const { t, perfil } = useApp();
   const obj = t.metas.filter(o => !o.concluido), pend = t.pendencias.filter(x => !x.feito), lug = t.lugares.filter(l => l.status !== 'fomos');
   const media = obj.length ? Math.round(obj.reduce((s, o) => s + progressoObj(o, t.etapas).p, 0) / obj.length * 100) : null;
+  const carAtras = t.manutencoes.filter(m => !m.feito && manutStatus(m, t.veiculos.find(v => v.id === m.veiculo_id)).atrasada).length;
   const itens = [
     ['#/objetivos', Target, 'var(--obj)', 'Objetivos', obj.length ? `${obj.length} em andamento · ${media}% no geral` : 'Planejem o próximo sonho'],
     ['#/tarefas', Wrench, 'var(--tar)', 'Casa', pend.length ? `${pend.length} pendência${pend.length > 1 ? 's' : ''} · rotina da casa` : 'Pendências e rotina da casa'],
+    ['#/carro', Car, 'var(--car)', 'Carro', t.veiculos.length ? (carAtras ? `${carAtras} manutenç${carAtras > 1 ? 'ões' : 'ão'} atrasada${carAtras > 1 ? 's' : ''}` : `${t.veiculos.map(v => v.nome).join(', ')} · tudo em dia`) : 'Manutenção, documentos e consumo'],
     ['#/lugares', MapPin, 'var(--lug)', 'Lugares', `${lug.length} para conhecer`],
     ['#/perfil', UserRound, 'var(--age)', 'Família e perfil', `${perfil.membros.length} na família · convite e senha`]
   ];

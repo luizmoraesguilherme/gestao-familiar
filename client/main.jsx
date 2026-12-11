@@ -13,9 +13,10 @@ import Tarefas from './pages/Tarefas.jsx';
 import Perfil from './pages/Perfil.jsx';
 import Objetivos from './pages/Objetivos.jsx';
 import Mais from './pages/Mais.jsx';
+import Carro from './pages/Carro.jsx';
 import './style.css';
 
-const PAGINAS = { inicio: Inicio, financas: Financas, agenda: Agenda, compras: Compras, lugares: Lugares, tarefas: Tarefas, perfil: Perfil, objetivos: Objetivos, mais: Mais };
+const PAGINAS = { inicio: Inicio, financas: Financas, agenda: Agenda, compras: Compras, lugares: Lugares, tarefas: Tarefas, perfil: Perfil, objetivos: Objetivos, mais: Mais, carro: Carro };
 const NAV = [['inicio', 'Início', Home], ['financas', 'Finanças', Wallet], ['agenda', 'Agenda', CalendarHeart], ['compras', 'Compras', ShoppingBasket], ['mais', 'Mais', LayoutGrid]];
 const rota = () => { const h = location.hash.replace(/^#\/?/, '').split('/')[0]; return PAGINAS[h] ? h : 'inicio'; };
 
@@ -28,7 +29,7 @@ function App() {
   const P = PAGINAS[pag];
   return <>
     <main className={'pg pg-' + pag}><P /></main>
-    <nav className="nav">{NAV.map(([k, t, I]) => <a key={k} href={'#/' + k} className={pag === k || (k === 'mais' && ['objetivos', 'tarefas', 'lugares', 'perfil'].includes(pag)) ? 'on' : ''}><I size={24} strokeWidth={pag === k ? 2.4 : 2} /><span>{t}</span></a>)}</nav>
+    <nav className="nav">{NAV.map(([k, t, I]) => <a key={k} href={'#/' + k} className={pag === k || (k === 'mais' && ['objetivos', 'tarefas', 'lugares', 'perfil', 'carro'].includes(pag)) ? 'on' : ''}><I size={24} strokeWidth={pag === k ? 2.4 : 2} /><span>{t}</span></a>)}</nav>
     <Toast />
   </>;
 }

@@ -1,8 +1,8 @@
-import { Target, Wrench, Wallet, CalendarHeart, ShoppingBasket, MapPin, Sparkles, Receipt, CalendarDays, Pin, ChevronRight } from 'lucide-react';
+import { Car, Target, Wrench, Wallet, CalendarHeart, ShoppingBasket, MapPin, Sparkles, Receipt, CalendarDays, Pin, ChevronRight } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { Avatar, Barra } from '../ui.jsx';
 import { brl, brlCurto, dataBR, dias, financasDoMes, hoje, saudacao, tarefaStatus, ym } from '../util.js';
-import { prio, progressoObj } from '../util.js';
+import { manutStatus, prio, progressoObj } from '../util.js';
 
 export default function Inicio() {
   const { perfil, t, membro } = useApp();
@@ -25,6 +25,9 @@ export default function Inicio() {
   const linha = [
     ...vencendo.map(c => ({ d: c.vencimento, ico: Receipt, cor: 'var(--fin)', t: c.descricao, s: brl(c.valor), href: '#/financas' })),
     ...pend.filter(x => x.prazo && dias(x.prazo) <= 7).map(x => ({ d: x.prazo < h ? h : x.prazo, ico: Wrench, cor: prio(x.prioridade).cor, t: x.titulo, s: (x.prazo < h ? 'Atrasada · ' : '') + prio(x.prioridade).nome, href: '#/tarefas' })),
+    ...t.manutencoes.filter(m => !m.feito).map(m => ({ m, v: t.veiculos.find(v => v.id === m.veiculo_id), st: manutStatus(m, t.veiculos.find(v => v.id === m.veiculo_id)) }))
+      .filter(x => x.st.atrasada || (x.st.d != null && x.st.d <= 7) || (x.st.k != null && x.st.k <= 300))
+      .map(x => ({ d: x.m.data_prevista && x.m.data_prevista > h ? x.m.data_prevista : h, ico: Car, cor: 'var(--car)', t: `${({ oleo: 'Troca de óleo', revisao: 'Revisão', pneus: 'Rodízio de pneus', ipva: 'IPVA', licenciamento: 'Licenciamento', seguro: 'Seguro' })[x.m.tipo] || x.m.titulo || 'Manutenção'} · ${x.v?.nome || 'carro'}`, s: x.st.txt, href: '#/carro' })),
     ...semana.map(e => ({ d: e.data, ico: CalendarDays, cor: 'var(--age)', t: e.titulo, s: e.hora || 'Dia todo', href: '#/agenda' }))
   ].sort((a, b) => a.d.localeCompare(b.d)).slice(0, 6);
 

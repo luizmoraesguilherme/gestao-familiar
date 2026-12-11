@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, useCallback } f
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
-const VAZIO = { contas: [], lancamentos: [], orcamentos: [], metas: [], eventos: [], lembretes: [], compras: [], despensa: [], lugares: [], tarefas: [], pendencias: [], etapas: [] };
+const VAZIO = { contas: [], lancamentos: [], orcamentos: [], metas: [], eventos: [], lembretes: [], compras: [], despensa: [], lugares: [], tarefas: [], pendencias: [], etapas: [], veiculos: [], manutencoes: [], abastecimentos: [] };
 
 export async function api(url, opts = {}) {
   const r = await fetch('/api' + url, { credentials: 'same-origin', headers: { 'content-type': 'application/json' }, ...opts, body: opts.body ? JSON.stringify(opts.body) : undefined });

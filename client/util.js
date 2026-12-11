@@ -68,3 +68,19 @@ export function progressoObj(o, etapas) {
   return { p, es, feitas, prox };
 }
 export function mesesAte(s) { if (!s) return null; const a = new Date(), b = pd(s); return Math.max(0, (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth()); }
+export const TIPOS_MANUT = [
+  { id: 'oleo', nome: 'Troca de óleo', meses: 12, km: 10000 }, { id: 'revisao', nome: 'Revisão', meses: 12, km: 10000 },
+  { id: 'pneus', nome: 'Rodízio de pneus', meses: 0, km: 10000 }, { id: 'ipva', nome: 'IPVA', meses: 12, km: 0 },
+  { id: 'licenciamento', nome: 'Licenciamento', meses: 12, km: 0 }, { id: 'seguro', nome: 'Seguro', meses: 12, km: 0 },
+  { id: 'outro', nome: 'Outro', meses: 0, km: 0 }
+];
+export const somaMeses = (s, n) => { const d = pd(s), dia = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(dia, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return iso(d); };
+// Situação de uma manutenção: vence pelo que chegar primeiro, data ou quilometragem
+export function manutStatus(m, v) {
+  const d = m.data_prevista ? dias(m.data_prevista) : null, k = m.km_previsto && v?.km_atual != null ? m.km_previsto - v.km_atual : null;
+  const atrasada = (d != null && d < 0) || (k != null && k < 0), breve = !atrasada && ((d != null && d <= 30) || (k != null && k <= 1000));
+  const partes = [];
+  if (d != null) partes.push(d < 0 ? `venceu há ${-d} dia${d < -1 ? 's' : ''}` : d === 0 ? 'vence hoje' : d <= 60 ? `em ${d} dia${d > 1 ? 's' : ''}` : `em ${dataBR(m.data_prevista, { month: 'short', year: 'numeric' })}`);
+  if (k != null) partes.push(k < 0 ? `passou ${(-k).toLocaleString('pt-BR')} km` : `faltam ${k.toLocaleString('pt-BR')} km`);
+  return { atrasada, breve, d, k, txt: partes.join(' ou ') || 'sem prazo definido' };
+}
