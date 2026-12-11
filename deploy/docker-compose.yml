@@ -1,0 +1,29 @@
+name: familia
+
+services:
+  app:
+    image: node:22-bookworm
+    restart: unless-stopped
+    working_dir: /srv/app
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATA_DIR: /data
+      COMMIT: fcae9e822a1a4b7e698bee0d3e764bbe1bdeee4a
+    command:
+      - sh
+      - -c
+      - >-
+        wget -qO /tmp/app.tgz https://codeload.github.com/luizmoraesguilherme/gestao-familiar/tar.gz/$$COMMIT &&
+        tar xzf /tmp/app.tgz -C /srv/app --strip-components=1 &&
+        npm ci --include=dev --no-audit --no-fund &&
+        npm run build &&
+        exec node server/index.js
+    ports:
+      - "3300:3000"
+    volumes:
+      - familia-data:/data
+    mem_limit: 768m
+
+volumes:
+  familia-data:
