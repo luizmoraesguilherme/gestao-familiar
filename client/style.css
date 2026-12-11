@@ -207,3 +207,4 @@ details summary{cursor:pointer;font-weight:800;color:var(--mute);padding:14px 4p
 .fis-hist-m{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 0;border-radius:12px}.fis-hist-m.on{background:var(--campo)}
 .fis-hist-b{height:90px;display:flex;align-items:flex-end;gap:3px}.fis-hist-b i{width:11px;border-radius:5px 5px 2px 2px;min-height:2px}.fis-hist-b i.e{background:var(--fis)}.fis-hist-b i.g{background:var(--com)}
 .fis-hist-m small{font-weight:800;color:var(--mute);font-size:12px}.fis-hist-m b{font-size:11px;font-variant-numeric:tabular-nums}
+.fis-ficha .btn svg{flex:none}.fis-ficha .btn[aria-label]{flex:0 0 52px;padding:0}

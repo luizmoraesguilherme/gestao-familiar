@@ -35,7 +35,7 @@ async function guardarSenha(senha) {
 // Rotas do painel que o app pode usar (o resto do painel continua só no site dela)
 const ROTAS = [
   ['GET', /^bookings$/], ['POST', /^bookings$/], ['PATCH', /^bookings\/\d+$/], ['GET', /^day-slots$/],
-  ['GET', /^clients$/], ['GET', /^clients\/\d+$/],
+  ['GET', /^clients$/], ['GET', /^clients\/\d+$/], ['PATCH', /^clients\/\d+$/], ['DELETE', /^clients\/\d+$/], ['DELETE', /^bookings\/\d+$/], ['DELETE', /^packages\/\d+$/],
   ['GET', /^packages$/], ['PATCH', /^packages\/\d+$/],
   ['GET', /^blocks$/], ['POST', /^blocks$/], ['DELETE', /^blocks\/\d{4}-\d{2}-\d{2}$/],
   ['GET', /^prices$/],

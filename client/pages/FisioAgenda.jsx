@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, X, MessageCircle, MapPin, Repeat, CalendarClock, UserRound, Plus, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
+import { Check, X, MessageCircle, MapPin, Repeat, CalendarClock, UserRound, Plus, ChevronLeft, ChevronRight, Trash2, Pencil } from 'lucide-react';
 import { useApp } from '../store.jsx';
+import { Formulario } from '../ui.jsx';
 import { hoje, nomeMes, num, pad, pd, somaMes, ym } from '../util.js';
 import { fisio, MSG, wa, mapa, diaLongo, diaCurto, somaDias, fone, STATUS } from './fisio-util.js';
 
@@ -28,10 +29,10 @@ export function SlotRow({ valor, mudar, outros = [], n, remover }) {
 const PLANOS = [[1, 'Avulso'], [4, 'Pacote 4'], [8, 'Pacote 8'], [0, 'Outro']];
 
 // Novo agendamento: avulso, pacote novo ou sessões que faltam de um pacote
-export function NovoAgendamento({ servicos, precos, pacote, dia, fechar, pronto }) {
+export function NovoAgendamento({ servicos, precos, pacote, dia, cliente, fechar, pronto }) {
   const { avisar } = useApp();
   const faltam = pacote ? pacote.sessions - pacote.done - pacote.scheduled : 0;
-  const [c, setC] = useState({ name: '', phone: '', address: '', service: Object.keys(servicos)[0], forWhom: '', notes: '', price: '' });
+  const [c, setC] = useState({ name: cliente?.name || '', phone: cliente?.phone || '', address: cliente?.address || '', service: Object.keys(servicos)[0], forWhom: '', notes: '', price: '' });
   const [plano, setPlano] = useState(1); const [outro, setOutro] = useState(10);
   const total = pacote ? faltam : plano || Math.max(2, Number(outro) || 2);
   const [slots, setSlots] = useState(() => [dia ? `${dia}T` : '']);
@@ -95,9 +96,9 @@ export function NovoAgendamento({ servicos, precos, pacote, dia, fechar, pronto 
 }
 
 // Detalhe de um atendimento: WhatsApp, remarcar, valor, feito/cancelar
-export function Atendimento({ b, svc, h, mudar, recarregar, verCliente, fechar }) {
+export function Atendimento({ b, svc, servicos, h, mudar, recarregar, verCliente, fechar }) {
   const { avisar } = useApp();
-  const [remarcar, setRemarcar] = useState(false); const [novo, setNovo] = useState(b.slot);
+  const [remarcar, setRemarcar] = useState(false); const [novo, setNovo] = useState(b.slot); const [editar, setEditar] = useState(false); const [conf, setConf] = useState(false);
   const [preco, setPreco] = useState(b.price != null ? String(b.price).replace('.', ',') : '');
   const salvarSlot = async () => {
     try { const r = await fisio('bookings/' + b.id, { method: 'PATCH', body: { slot: novo } }); avisar('Remarcado!'); recarregar(); setRemarcar(false); window.open(wa(b.phone, MSG.remarcado(r.booking)), '_blank', 'noopener'); fechar(); }
@@ -105,6 +106,10 @@ export function Atendimento({ b, svc, h, mudar, recarregar, verCliente, fechar }
   };
   const salvarPreco = async () => { try { await fisio('bookings/' + b.id, { method: 'PATCH', body: { price: preco } }); avisar('Valor salvo.'); recarregar(); } catch (e) { avisar(e.message); } };
   const ativo = b.status === 'confirmado' || b.status === 'pendente';
+  const salvarEd = async v => { try { await fisio('bookings/' + b.id, { method: 'PATCH', body: { service: v.service, address: v.address, forWhom: v.for_whom || '', notes: v.notes || '' } }); avisar('Atendimento atualizado.'); recarregar(); fechar(); } catch (e) { avisar(e.message); } };
+  const excluir = async () => { try { await fisio('bookings/' + b.id, { method: 'DELETE' }); avisar('Atendimento excluído.'); recarregar(); fechar(); } catch (e) { avisar(e.message); } };
+  if (editar) return <Formulario campos={[{ k: 'service', label: 'Atendimento', tipo: 'select', opts: Object.entries(servicos || {}) }, { k: 'address', label: 'Endereço' }, { k: 'for_whom', label: 'Para quem' }, { k: 'notes', label: 'Observações', tipo: 'textarea' }]}
+    inicial={{ ...b, id: b.id }} salvar={salvarEd} />;
   return <div className="form">
     <div className="fis-at-top"><span className="fis-st" style={{ color: STATUS[b.status]?.[1] }}>{STATUS[b.status]?.[0]}</span>
       <b className="obj-n">{diaLongo(b.slot.slice(0, 10))} · {b.slot.slice(11)}</b>
@@ -119,6 +124,8 @@ export function Atendimento({ b, svc, h, mudar, recarregar, verCliente, fechar }
     {ativo && (remarcar ? <><SlotRow valor={novo} mudar={setNovo} /><div className="acts"><button type="button" className="btn leve" onClick={() => setRemarcar(false)}>Voltar</button><button type="button" className="btn btn-fis" disabled={!/T\d\d:\d\d$/.test(novo) || novo === b.slot} onClick={salvarSlot}>Remarcar e avisar</button></div></>
       : <button type="button" className="btn leve grande" onClick={() => setRemarcar(true)}><CalendarClock size={18} /> Remarcar</button>)}
     {!b.pkg && <div className="campo"><label htmlFor="a_val">Valor do atendimento (R$)</label><div className="add-l"><input id="a_val" inputMode="decimal" value={preco} placeholder="Ex.: 150" onChange={e => setPreco(e.target.value)} /><button type="button" className="btn btn-fis" onClick={salvarPreco} aria-label="Salvar valor"><Check /></button></div></div>}
+    <div className="fis-pac-acts"><button type="button" className="mini" onClick={() => setEditar(true)}><Pencil size={14} /> Editar detalhes</button>
+      <button type="button" className="mini" onClick={() => conf ? excluir() : setConf(true)}><Trash2 size={14} /> {conf ? 'Confirmar exclusão' : 'Excluir do histórico'}</button></div>
     {ativo && <div className="acts">
       <button type="button" className="btn del" onClick={() => { const w = window.open(wa(b.phone, MSG.cancelado(b)), '_blank', 'noopener'); mudar(b, 'cancelado').then(ok => { if (!ok) w?.close(); else fechar(); }); }}><X size={18} /> Desmarcar</button>
       {b.status === 'confirmado' && b.slot.slice(0, 10) <= h && <button type="button" className="btn btn-fis" onClick={() => { mudar(b, 'concluido'); fechar(); }}><Check size={18} /> Feito</button>}

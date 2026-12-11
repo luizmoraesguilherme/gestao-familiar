@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, HeartPulse, Lock, Check, X, MessageCircle, MapPin, CalendarOff, Package, Users, Plus, Search, ChevronRight, Clock, CalendarDays, List, Bell } from 'lucide-react';
+import { ArrowLeft, HeartPulse, Lock, Check, X, MessageCircle, MapPin, CalendarOff, Package, Users, Plus, Search, ChevronRight, Clock, CalendarDays, List, Bell, Pencil, Trash2 } from 'lucide-react';
 import { api, useApp } from '../store.jsx';
 import { Abas, Avatar, Barra, Formulario, Sheet, Vazio } from '../ui.jsx';
 import { brl, brlCurto, dataBR, hoje, ym } from '../util.js';
@@ -87,7 +87,7 @@ function Painel() {
   const [d, setD] = useState(null); const [erro, setErro] = useState(null);
   const [cliente, setCliente] = useState(null); const [at, setAt] = useState(null); const [novo, setNovo] = useState(null);
   const [mes, setMes] = useState(ym(new Date())); const [dia, setDia] = useState(hoje()); const [doMes, setDoMes] = useState([]);
-  const [, refazer] = useState(0);
+  const [, refazer] = useState(0); const [versao, setVersao] = useState(0);
   const h = hoje();
   const carregar = useCallback(async () => {
     try {
@@ -104,7 +104,7 @@ function Painel() {
   }, [mes]);
   useEffect(() => { carregar(); const id = setInterval(() => document.visibilityState === 'visible' && carregar(), 30000); return () => clearInterval(id); }, [carregar]);
   useEffect(() => { if (vista === 'cal') carregarMes(); }, [vista, carregarMes]);
-  const tudo = () => { carregar(); if (vista === 'cal') carregarMes(); };
+  const tudo = () => { carregar(); if (vista === 'cal') carregarMes(); setVersao(v => v + 1); };
 
   const mudar = async (b, status, abrirWa) => {
     const win = abrirWa ? window.open(abrirWa, '_blank', 'noopener') : null;
@@ -192,50 +192,60 @@ function Painel() {
       <details className="fis-folgas"><summary>Folgas marcadas ({d.folgas.length})</summary><Folgas d={d} recarregar={tudo} /></details>
     </>}
 
-    {aba === 'clientes' && <Clientes abrir={setCliente} />}
+    {aba === 'clientes' && <Clientes abrir={setCliente} nova={() => setNovo({})} versao={versao} />}
     {aba === 'pacotes' && <Pacotes d={d} svc={svc} recarregar={tudo} agendar={p => setNovo({ pacote: p })} />}
     {aba === 'fin' && <Financeiro svc={svc} />}
 
     {aba !== 'fin' && <button className="fab fab-fis" onClick={() => setNovo({ dia: vista === 'cal' && dia >= h ? dia : null })} aria-label="Novo agendamento"><Plus size={30} /></button>}
-    <Sheet aberto={!!novo} fechar={() => setNovo(null)} titulo={novo?.pacote ? 'Agendar sessões do pacote' : 'Novo agendamento'}>{novo && <NovoAgendamento servicos={d.servicos} precos={d.precos} pacote={novo.pacote} dia={novo.dia} fechar={() => setNovo(null)} pronto={tudo} />}</Sheet>
-    <Sheet aberto={!!at} fechar={() => setAt(null)} titulo={at?.name || 'Atendimento'}>{at && <Atendimento b={at} svc={svc(at.service)} h={h} mudar={mudar} recarregar={tudo} verCliente={b => { setAt(null); setCliente(b); }} fechar={() => setAt(null)} />}</Sheet>
-    <Sheet aberto={!!cliente} fechar={() => setCliente(null)} titulo={cliente?.name || 'Cliente'}>{cliente && <FichaCliente c={cliente} svc={svc} />}</Sheet>
+    <Sheet aberto={!!novo} fechar={() => setNovo(null)} titulo={novo?.pacote ? 'Agendar sessões do pacote' : 'Novo agendamento'}>{novo && <NovoAgendamento servicos={d.servicos} precos={d.precos} pacote={novo.pacote} dia={novo.dia} cliente={novo.cliente} fechar={() => setNovo(null)} pronto={tudo} />}</Sheet>
+    <Sheet aberto={!!at} fechar={() => setAt(null)} titulo={at?.name || 'Atendimento'}>{at && <Atendimento b={at} svc={svc(at.service)} servicos={d.servicos} h={h} mudar={mudar} recarregar={tudo} verCliente={b => { setAt(null); setCliente(b); }} fechar={() => setAt(null)} />}</Sheet>
+    <Sheet aberto={!!cliente} fechar={() => setCliente(null)} titulo={cliente?.name || 'Cliente'}>{cliente && <FichaCliente key={cliente.key || cliente.phone} c={cliente} svc={svc} mudou={tudo} fechar={() => setCliente(null)} agendar={c => { setCliente(null); setNovo({ cliente: c }); }} abrirAt={b => { setCliente(null); setAt(b); }} />}</Sheet>
   </>;
 }
 
-function Clientes({ abrir }) {
+function Clientes({ abrir, nova, versao }) {
   const [q, setQ] = useState(''); const [lista, setLista] = useState(null);
-  useEffect(() => { const t = setTimeout(() => fisio('clients?q=' + encodeURIComponent(q)).then(r => setLista(r.clients)).catch(() => setLista([])), q ? 250 : 0); return () => clearTimeout(t); }, [q]);
+  useEffect(() => { const t = setTimeout(() => fisio('clients?q=' + encodeURIComponent(q)).then(r => setLista(r.clients)).catch(() => setLista([])), q ? 250 : 0); return () => clearTimeout(t); }, [q, versao]);
   return <>
     <div className="card add"><div className="add-l fis-busca"><Search size={18} className="mute" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar por nome, telefone ou endereço" aria-label="Buscar cliente" /></div></div>
+    <button className="btn grande leve" style={{ marginBottom: 12 }} onClick={nova}><Plus size={20} /> Nova cliente</button>
     <div className="card">{lista == null ? <p className="mute" style={{ margin: 8 }}>Carregando…</p> : lista.length ? lista.map(c => <button key={c.key} className="row txt" style={{ flexDirection: 'row', alignItems: 'center' }} onClick={() => abrir(c)}>
       <span className="av" style={{ width: 38, height: 38, background: 'var(--fis)', fontSize: 17 }}>{(c.name || '?')[0].toUpperCase()}</span>
       <span className="grow"><b className="t">{c.name}</b><small className="mute">{c.done} atendimento{c.done === 1 ? '' : 's'} feito{c.done === 1 ? '' : 's'}{c.nextSlot ? ` · próximo ${dataBR(c.nextSlot.slice(0, 10))} ${c.nextSlot.slice(11)}` : ''}{c.packagesActive ? ` · pacote ativo` : ''}</small></span>
       {c.toReceive > 0 && <span className="val sol-t">{brlCurto(c.toReceive)}</span>}<ChevronRight size={18} className="mute" /></button>)
-      : <Vazio icone={Users} titulo={q ? 'Ninguém encontrado' : 'Sem clientes ainda'} texto={q ? 'Tente outro nome ou telefone.' : 'Os clientes aparecem conforme marcam pelo site.'} />}</div>
+      : <Vazio icone={Users} titulo={q ? 'Ninguém encontrado' : 'Sem clientes ainda'} texto={q ? 'Tente outro nome ou telefone.' : 'Toque em Nova cliente ou espere alguém marcar pelo site.'} />}</div>
   </>;
 }
 
-function FichaCliente({ c, svc }) {
-  const [d, setD] = useState(null);
-  const key = c.key || String(c.phone || '').replace(/\D/g, '').slice(-11);
-  useEffect(() => { fisio('clients/' + key).then(setD).catch(() => setD({ erro: true })); }, [key]);
+function FichaCliente({ c, svc, agendar, mudou, fechar, abrirAt }) {
+  const { avisar } = useApp();
+  const [d, setD] = useState(null); const [editar, setEditar] = useState(false); const [nota, setNota] = useState(null); const [conf, setConf] = useState(false);
+  const [key, setKey] = useState(c.key || String(c.phone || '').replace(/\D/g, '').slice(-11));
+  const carregar = useCallback(() => fisio('clients/' + key).then(r => { setD(r); setNota(n => n ?? r.notes ?? ''); }).catch(() => setD({ erro: true })), [key]);
+  useEffect(() => { carregar(); }, [carregar]);
   const cli = d?.client || c;
+  const salvar = async v => { try { const r = await fisio('clients/' + key, { method: 'PATCH', body: { name: v.name, phone: v.phone, address: v.address } }); setEditar(false); avisar('Dados atualizados em todos os atendimentos.'); setKey(r.key); mudou(); } catch (e) { avisar(e.message); } };
+  const salvarNota = async () => { try { await fisio('clients/' + key, { method: 'PATCH', body: { notes: nota } }); avisar('Anotações salvas.'); } catch (e) { avisar(e.message); } };
+  const excluir = async () => { try { const r = await fisio('clients/' + key, { method: 'DELETE' }); avisar(`Cliente excluída (${r.bookings} atendimento${r.bookings === 1 ? '' : 's'}).`); mudou(); fechar(); } catch (e) { avisar(e.message); } };
+  if (editar) return <Formulario campos={[{ k: 'name', label: 'Nome', req: true }, { k: 'phone', label: 'WhatsApp', req: true }, { k: 'address', label: 'Endereço' }]} inicial={{ name: cli.name, phone: cli.phone, address: cli.address, id: 1 }} salvar={salvar} />;
   return <div className="form">
     <div className="fis-ficha">
       <a className="btn btn-fis" href={wa(cli.phone)} target="_blank" rel="noopener"><MessageCircle size={18} /> WhatsApp</a>
-      {cli.address && <a className="btn leve" href={mapa(cli.address)} target="_blank" rel="noopener"><MapPin size={18} /> Endereço</a>}
+      <button type="button" className="btn leve" onClick={() => agendar(cli)}><Plus size={18} /> Agendar</button>
+      <button type="button" className="btn leve" onClick={() => setEditar(true)} aria-label="Editar dados"><Pencil size={18} /></button>
     </div>
-    <p className="mute" style={{ margin: 0 }}>{fone(cli.phone)}{cli.address ? ` · ${cli.address}` : ''}</p>
+    <p className="mute" style={{ margin: 0 }}>{fone(cli.phone)}{cli.address ? <> · <a href={mapa(cli.address)} target="_blank" rel="noopener">{cli.address}</a></> : ''}</p>
     {d?.client && <div className="indicadores dois">
       <div className="ind"><span>Atendimentos</span><b>{d.client.done}</b><small>{d.client.upcoming} marcado{d.client.upcoming === 1 ? '' : 's'}</small></div>
       <div className="ind"><span>Já pagou</span><b>{brlCurto(d.client.paidTotal)}</b><small>{d.client.toReceive ? `${brl(d.client.toReceive)} a receber` : 'pagos'}</small></div>
     </div>}
-    {d?.packages?.length > 0 && <><b>Pacotes</b>{d.packages.map(p => <div key={p.id} className="fis-pac-mini"><span>{svc(p.service)} · {p.done}/{p.sessions} sessões</span><Barra p={p.progress} cor="var(--fis)" /></div>)}</>}
+    {nota !== null && <div className="campo"><label htmlFor="c_nota">Anotações (só a Gabi vê)</label><textarea id="c_nota" value={nota} placeholder="Histórico de saúde, queixas, evolução, cuidados…" onChange={e => setNota(e.target.value)} onBlur={() => nota !== (d?.notes ?? '') && salvarNota()} /></div>}
+    {d?.packages?.length > 0 && <><b>Pacotes</b>{d.packages.map(p => <div key={p.id} className="fis-pac-mini"><span>{svc(p.service)} · {p.done}/{p.sessions} sessões · {STATUS[p.status]?.[0] || (p.status === 'ativo' ? 'Ativo' : p.status)}</span><Barra p={p.progress} cor="var(--fis)" /></div>)}</>}
     <b>Histórico</b>
     {!d ? <p className="mute">Carregando…</p> : d.erro ? <p className="mute">Não consegui carregar o histórico.</p>
-      : <div>{d.bookings.map(b => <div key={b.id} className="row"><span className="grow"><span className="t">{dataBR(b.slot.slice(0, 10), { day: 'numeric', month: 'short', year: '2-digit' })} · {b.slot.slice(11)}</span><small className="mute">{svc(b.service)}{b.notes ? ` · “${b.notes}”` : ''}</small></span>
-        <span className="fis-st" style={{ color: STATUS[b.status]?.[1] }}>{STATUS[b.status]?.[0]}</span></div>)}</div>}
+      : <div>{d.bookings.map(b => <button type="button" key={b.id} className="row txt" style={{ flexDirection: 'row', alignItems: 'center' }} onClick={() => abrirAt(b)}><span className="grow"><span className="t">{dataBR(b.slot.slice(0, 10), { day: 'numeric', month: 'short', year: '2-digit' })} · {b.slot.slice(11)}</span><small className="mute">{svc(b.service)}{b.notes ? ` · “${b.notes}”` : ''}</small></span>
+        <span className="fis-st" style={{ color: STATUS[b.status]?.[1] }}>{STATUS[b.status]?.[0]}</span></button>)}</div>}
+    <div className="acts"><button type="button" className="btn del" onClick={() => conf ? excluir() : setConf(true)}><Trash2 size={18} /> {conf ? 'Confirmar: apagar cliente e histórico' : 'Excluir cliente'}</button></div>
   </div>;
 }
 
@@ -244,6 +254,8 @@ function Pacotes({ d, svc, recarregar, agendar }) {
   const [filtro, setFiltro] = useState('abertos'); const [preco, setPreco] = useState(null);
   const lista = useMemo(() => d.pacotes.filter(p => filtro === 'abertos' ? ['ativo', 'pendente'].includes(p.status) : filtro === 'receber' ? !p.paid && ['ativo', 'concluido'].includes(p.status) : ['concluido', 'cancelado', 'recusado'].includes(p.status)), [d, filtro]);
   const patch = async (p, body, msg) => { try { await fisio('packages/' + p.id, { method: 'PATCH', body }); avisar(msg); recarregar(); } catch (e) { avisar(e.message); } };
+  const [ed, setEd] = useState(null); const [conf, setConf] = useState(false);
+  const excluir = async p => { try { await fisio('packages/' + p.id, { method: 'DELETE' }); avisar('Pacote excluído com as sessões dele.'); setEd(null); recarregar(); } catch (e) { avisar(e.message); } };
   return <>
     <div className="pills scroll">{[['abertos', 'Em andamento'], ['receber', 'A receber'], ['encerrados', 'Encerrados']].map(([k, t]) => <button key={k} className={'pill' + (filtro === k ? ' on' : '')} onClick={() => setFiltro(k)}>{t}</button>)}</div>
     {lista.length ? lista.map(p => { const faltam = p.sessions - p.done - p.scheduled; return <div key={p.id} className="card fis-pac">
@@ -259,8 +271,14 @@ function Pacotes({ d, svc, recarregar, agendar }) {
         {!p.paid && ['ativo', 'concluido'].includes(p.status) && <a className="mini" href={wa(p.phone, MSG.cobranca(p, p.price != null ? brl(p.price) : ''))} target="_blank" rel="noopener">Cobrar</a>}
         {p.status === 'pendente' && <><button className="mini ok" onClick={() => patch(p, { status: 'ativo' }, 'Pacote aceito!')}><Check size={15} /> Aceitar</button><button className="mini" onClick={() => patch(p, { status: 'recusado' }, 'Pacote recusado.')}>Recusar</button></>}
         <a className="mini" href={wa(p.phone)} target="_blank" rel="noopener" aria-label="WhatsApp"><MessageCircle size={15} /></a>
+        <button className="mini" onClick={() => { setConf(false); setEd(p); }} aria-label="Editar pacote"><Pencil size={15} /></button>
       </div>
     </div>; }) : <div className="card"><Vazio icone={Package} titulo="Nada por aqui" texto={filtro === 'receber' ? 'Nenhum pacote esperando pagamento.' : 'Crie um pacote pelo + ou espere alguém contratar pelo site.'} /></div>}
+    <Sheet aberto={!!ed} fechar={() => setEd(null)} titulo="Editar pacote">{ed && <>
+      <Formulario campos={[{ k: 'sessions', label: 'Quantidade de sessões', tipo: 'number', req: true }, { k: 'service', label: 'Atendimento', tipo: 'select', opts: Object.entries(d.servicos) }, { k: 'end_day', label: 'Vale até', tipo: 'date', req: true }, { k: 'price', label: 'Valor total (R$)', tipo: 'money' }]}
+        inicial={{ ...ed, id: ed.id }} salvar={v => { const p = ed; setEd(null); patch(p, { sessions: v.sessions, service: v.service, endDay: v.end_day, price: v.price || null }, 'Pacote atualizado.'); }} />
+      <div className="acts"><button type="button" className="btn del" onClick={() => conf ? excluir(ed) : setConf(true)}><Trash2 size={18} /> {conf ? 'Confirmar: apagar pacote e sessões' : 'Excluir pacote'}</button></div>
+    </>}</Sheet>
     <Sheet aberto={!!preco} fechar={() => setPreco(null)} titulo="Valor do pacote">{preco && <Formulario campos={[{ k: 'price', label: `Valor total (${preco.sessions} sessões)`, tipo: 'money', req: true }]} inicial={{ price: preco.price, id: preco.id }}
       salvar={v => { const p = preco; setPreco(null); patch(p, { price: v.price }, 'Valor salvo.'); }} />}</Sheet>
   </>;
