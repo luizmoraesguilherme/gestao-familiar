@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, X, MessageCircle, MapPin, Repeat, CalendarClock, UserRound, Plus, ChevronLeft, ChevronRight, Trash2, Pencil, Undo2, UserX, Wallet, NotebookPen, AlertTriangle } from 'lucide-react';
+import { Check, X, MessageCircle, Repeat, CalendarClock, UserRound, Plus, ChevronLeft, ChevronRight, Trash2, Pencil, Undo2, UserX, Wallet, NotebookPen, AlertTriangle, Navigation } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { Formulario } from '../ui.jsx';
 import { brl, hoje, nomeMes, pad, pd, somaMes, ym } from '../util.js';
-import { fisio, MSG, wa, mapa, diaLongo, somaDias, fone, STATUS, METODOS, valor, emReais, primeiro, nomeMetodo } from './fisio-util.js';
+import { fisio, MSG, wa, waze, diaLongo, somaDias, fone, STATUS, METODOS, valor, emReais, primeiro, nomeMetodo } from './fisio-util.js';
 import { Concluir, Pagamento } from './FisioPagamento.jsx';
 
 // Manda de novo com force quando o horário só fica apertado (o sistema pergunta antes)
@@ -175,7 +175,7 @@ export function Atendimento({ b, svc, servicos, h, mudar, recarregar, verCliente
       {b.notes && <small className="fis-nota">“{b.notes}”</small>}</div>
     <div className="fis-ficha">
       <a className="btn btn-fis" href={wa(b.phone, msg)} target="_blank" rel="noopener"><MessageCircle size={18} /> {ativo ? 'Lembrete' : b.status === 'faltou' ? 'Mensagem' : 'WhatsApp'}</a>
-      {b.address && <a className="btn leve" href={mapa(b.address)} target="_blank" rel="noopener"><MapPin size={18} /> Rota</a>}
+      {b.address && <a className="btn leve" href={waze(b.address)} target="_blank" rel="noopener"><Navigation size={18} /> Waze</a>}
       <button type="button" className="btn leve" onClick={() => verCliente(b)}><UserRound size={18} /> Ficha</button>
     </div>
     <p className="mute" style={{ margin: 0 }}>{fone(b.phone)}{b.address ? ` · ${b.address}` : ''}</p>

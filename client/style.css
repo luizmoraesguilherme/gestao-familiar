@@ -116,7 +116,7 @@ details summary{cursor:pointer;font-weight:800;color:var(--mute);padding:14px 4p
 .lugar{border-left:6px solid var(--c);position:relative}.lugar .txt{width:100%}
 .lugar-cat{font-size:12px;font-weight:900;color:var(--c);text-transform:uppercase;letter-spacing:.04em}
 .lugar-n{font-size:21px;line-height:1.15}.lugar p{margin:6px 0 0;font-size:15px}.estrelas{display:flex;gap:1px;margin-top:2px}
-.lugar .acts{margin-top:12px}.lugar .btn{min-height:44px;font-size:15px}
+.lugar .acts{margin-top:12px}.lugar .btn{min-height:44px;font-size:15px}.lugar .acts .btn{padding:0 10px}
 .sorteado{outline:3px solid var(--sol);animation:sobe .3s}.selo{position:absolute;top:-12px;right:14px;background:var(--sol);color:#3b2700;font-weight:900;font-size:13px;border-radius:999px;padding:3px 12px}
 .sortear{background:var(--lug);margin-bottom:16px}
 .placar{display:flex;gap:16px;align-items:center;background:var(--card);border-radius:var(--r);padding:12px 16px;box-shadow:var(--sombra);flex-wrap:wrap}

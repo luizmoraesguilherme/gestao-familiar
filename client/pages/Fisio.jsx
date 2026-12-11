@@ -3,7 +3,7 @@ import { ArrowLeft, HeartPulse, Lock, Check, X, MessageCircle, MapPin, CalendarO
 import { api, useApp } from '../store.jsx';
 import { Abas, Avatar, Barra, Formulario, Sheet, Vazio } from '../ui.jsx';
 import { brl, brlCurto, dataBR, hoje, ym } from '../util.js';
-import { STATUS, somaDias, wa, mapa, rotaDia, primeiro, diaLongo, fisio, fone, MSG, CFG, setCFG, aniversario, oquePacote, lembreteEnviado, marcarLembrete } from './fisio-util.js';
+import { STATUS, somaDias, wa, waze, primeiro, diaLongo, fisio, fone, MSG, CFG, setCFG, aniversario, oquePacote, lembreteEnviado, marcarLembrete } from './fisio-util.js';
 import { NovoAgendamento, Atendimento, Calendario } from './FisioAgenda.jsx';
 import { Financeiro } from './FisioFinanceiro.jsx';
 import { Anamnese, ResumoAnamnese } from './FisioAnamnese.jsx';
@@ -150,8 +150,8 @@ function Painel({ ajustes, setAjustes }) {
   const mesPorDia = doMes.reduce((m, b) => { (m[b.slot.slice(0, 10)] ||= []).push(b); return m; }, {});
   const lembrados = lembrar.filter(b => lembreteEnviado(b.id)).length;
   const aReceber = d.fin ? d.fin.toReceive : d.resumo.toReceive;
-  // Rota: hoje, só as paradas que ainda não terminaram; nos outros dias, todas, na ordem dos horários
-  const rotaDe = (dd, bs) => rotaDia(bs.filter(b => dd !== h || aindaVai(b)).map(b => b.address));
+  // Waze não aceita várias paradas: o botão do dia leva até a próxima cliente (a que começa agora ou depois; 10 min de tolerância para atraso)
+  const proxParada = hojeL.find(b => { const [hh, mm] = b.slot.slice(11).split(':').map(Number); return b.address && hh * 60 + mm + 10 > agoraMin; });
 
   const Item = ({ b, acoes, embaixo }) => <div className={'row fis-b' + (embaixo ? ' embaixo' : '')}>
     <span className="fis-hora"><b>{b.slot.slice(11)}</b>{b.slot.slice(0, 10) !== h && <small>{dataBR(b.slot.slice(0, 10))}</small>}</span>
@@ -167,8 +167,8 @@ function Painel({ ajustes, setAjustes }) {
     <a className="mini" href={wa(b.phone, MSG.lembrete(b, svc(b.service), h))} target="_blank" rel="noopener" aria-label="Lembrete no WhatsApp" onClick={() => { marcarLembrete(b.id); setTimeout(() => refazer(x => x + 1), 300); }}><MessageCircle size={15} /></a>
     {dd <= h && b.status === 'confirmado' && <button className="mini ok" onClick={() => setConcluir(b)}><Check size={15} /> Feito</button>}
   </>;
-  const TituloDia = ({ dd, bs }) => { const rota = dd >= h ? rotaDe(dd, bs) : null; return <h2 className="fis-h2"><span>{dd === h ? 'Hoje' : dd === amanha ? 'Amanhã' : diaLongo(dd)}{folgas.has(dd) && <span className="chip-s fis-folga">folga</span>}</span>
-    {rota && <a className="mini" href={rota} target="_blank" rel="noopener"><Navigation size={14} /> {dd === h ? 'Rota do dia' : 'Rota'}</a>}</h2>; };
+  const TituloDia = ({ dd }) => <h2 className="fis-h2"><span>{dd === h ? 'Hoje' : dd === amanha ? 'Amanhã' : diaLongo(dd)}{folgas.has(dd) && <span className="chip-s fis-folga">folga</span>}</span>
+    {dd === h && proxParada && <a className="mini" href={waze(proxParada.address)} target="_blank" rel="noopener" aria-label={`Ir com o Waze até ${proxParada.name}`}><Navigation size={14} /> Ir até {primeiro(proxParada.name)}</a>}</h2>;
 
   return <>
     <Abas itens={[['agenda', 'Agenda'], ['clientes', 'Clientes'], ['pacotes', 'Pacotes'], ['fin', 'Financeiro']]} valor={aba} mudar={setAba} />
@@ -280,7 +280,7 @@ function FichaCliente({ c, svc, agendar, mudou, fechar, abrirAt }) {
       <button type="button" className="btn leve" onClick={() => agendar(cli)}><Plus size={18} /> Agendar</button>
       <button type="button" className="btn leve" onClick={() => setEditar(true)} aria-label="Editar dados"><Pencil size={18} /></button>
     </div>
-    <p className="mute" style={{ margin: 0 }}>{fone(cli.phone)}{cli.address ? <> · <a href={mapa(cli.address)} target="_blank" rel="noopener">{cli.address}</a></> : ''}{an ? ` · ${an.dias === 0 ? an.idade : an.idade - 1} anos` : ''}</p>
+    <p className="mute" style={{ margin: 0 }}>{fone(cli.phone)}{cli.address ? <> · <a href={waze(cli.address)} target="_blank" rel="noopener">{cli.address}</a></> : ''}{an ? ` · ${an.dias === 0 ? an.idade : an.idade - 1} anos` : ''}</p>
     {an && an.dias <= 7 && <a className="fis-alerta" href={wa(cli.phone, MSG.aniversario(cli.name))} target="_blank" rel="noopener"><Cake size={20} /> <span className="grow">{an.dias === 0 ? `Faz ${an.idade} anos hoje!` : `Faz ${an.idade} anos ${an.dias === 1 ? 'amanhã' : `em ${dataBR(an.dia)}`}`}</span><b>Mandar parabéns</b></a>}
     {dc && sumida(dc) && <a className="fis-alerta" href={wa(cli.phone, MSG.saudade(cli.name))} target="_blank" rel="noopener"><CalendarPlus size={20} /> <span className="grow">Não vem há {dc.daysSince} dias e não tem nada marcado</span><b>Chamar de volta</b></a>}
     {dc && <div className="indicadores dois">

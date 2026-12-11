@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { ArrowLeft, Plus, MapPin, Star, Shuffle, Navigation, Heart, Check } from 'lucide-react';
+import { ArrowLeft, Plus, MapPin, Star, Shuffle, Navigation, Heart, Check, ExternalLink } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { Abas, Formulario, Sheet, Vazio } from '../ui.jsx';
-import { CAT_LUGARES, linkSeguro, mapa } from '../util.js';
+import { CAT_LUGARES, linkSeguro, wazeLugar } from '../util.js';
 
 const F_LUG = [{ k: 'nome', label: 'Nome', req: true, ph: 'Ex.: Pizzaria do bairro' }, { k: 'categoria', label: 'Tipo', tipo: 'select', opts: CAT_LUGARES.map(c => [c.id, c.nome]) },
   { k: 'endereco', label: 'Bairro ou endereço' }, { k: 'link', label: 'Link (Instagram, site ou mapa)', tipo: 'url', ph: 'https://…' },
@@ -26,7 +26,8 @@ export default function Lugares() {
         {l.endereco && <small className="mute"><MapPin size={12} /> {l.endereco}</small>}
         {l.avaliacao > 0 && <span className="estrelas">{[1, 2, 3, 4, 5].map(n => <Star key={n} size={15} fill={n <= l.avaliacao ? '#ffb020' : 'none'} color="#ffb020" />)}</span>}
         {l.nota && <p>{l.nota}</p>}</button>
-      <div className="acts"><a className="btn leve" href={mapa(l)} target="_blank" rel="noopener noreferrer"><Navigation size={16} /> {linkSeguro(l.link) ? 'Abrir link' : 'Ver no mapa'}</a>
+      <div className="acts"><a className="btn leve" href={wazeLugar(l)} target="_blank" rel="noopener noreferrer"><Navigation size={16} /> Waze</a>
+        {linkSeguro(l.link) && <a className="btn leve" href={linkSeguro(l.link)} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} /> Link</a>}
         {l.status !== 'fomos' ? <button className="btn" style={{ background: c.cor }} onClick={() => { editar('lugares', l.id, { status: 'fomos' }); setForm({ ...l, status: 'fomos' }); }}><Check size={16} /> Fomos!</button>
           : <button className="btn leve" onClick={() => editar('lugares', l.id, { status: 'quero' })}><Heart size={16} /> Voltar</button>}</div></div>; };
 

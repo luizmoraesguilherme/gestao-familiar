@@ -1,5 +1,5 @@
 import { api } from '../store.jsx';
-import { iso, pd } from '../util.js';
+import { iso, pd, waze } from '../util.js';
 
 export const STATUS = { pendente: ['Aguardando', '#c77d00'], confirmado: ['Confirmado', 'var(--fis)'], concluido: ['Feito', 'var(--ok)'], faltou: ['Faltou', 'var(--erro)'], recusado: ['Recusado', 'var(--erro)'], cancelado: ['Desmarcado', 'var(--mute)'] };
 export const METODOS = [['pix', 'Pix'], ['dinheiro', 'Dinheiro'], ['cartao', 'Cartão'], ['outro', 'Outro']];
@@ -8,14 +8,7 @@ const COMO = { pix: 'via Pix', dinheiro: 'em dinheiro', cartao: 'no cartão' };
 export const somaDias = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return iso(d); };
 const waNum = p => { let d = String(p || '').replace(/\D/g, ''); if (d.length <= 11) d = '55' + d; return d; };
 export const wa = (p, txt) => `https://wa.me/${waNum(p)}${txt ? '?text=' + encodeURIComponent(txt) : ''}`;
-export const mapa = end => 'https://maps.apple.com/?q=' + encodeURIComponent(end || '');
-// Rota com todas as paradas do dia, na ordem dos horários (abre o Google Maps saindo de onde ela está)
-export const rotaDia = ends => {
-  const e = ends.filter(Boolean).filter((x, i, l) => l.indexOf(x) === i);
-  if (!e.length) return null;
-  const meio = e.slice(0, -1);
-  return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(e[e.length - 1]) + (meio.length ? '&waypoints=' + encodeURIComponent(meio.join('|')) : '');
-};
+export { waze };
 // "Dona Maria Silva" vira "Dona Maria"; "Carla Mendes" vira "Carla"
 export const primeiro = n => { const w = String(n || '').trim().split(/\s+/); return /^(dona|seu|sr\.?|sra\.?|dr\.?|dra\.?)$/i.test(w[0]) && w[1] ? `${w[0]} ${w[1]}` : w[0]; };
 export const diaLongo = d => { const s = pd(d).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }); return s[0].toUpperCase() + s.slice(1); };

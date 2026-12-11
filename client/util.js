@@ -12,7 +12,9 @@ export const somaMes = (m, n) => { const d = pd(m); d.setMonth(d.getMonth() + n)
 export const num = s => { s = String(s ?? '').trim().replace(/[R$\s]/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); return Number(s) || 0; };
 export const saudacao = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
 export const linkSeguro = u => /^https:\/\//i.test(u || '') ? u : null;
-export const mapa = l => linkSeguro(l.link) || 'https://maps.apple.com/?q=' + encodeURIComponent([l.nome, l.endereco].filter(Boolean).join(' '));
+// Abre o Waze já navegando até o endereço (no celular abre o app; sem o app, abre o site do Waze)
+export const waze = q => 'https://waze.com/ul?q=' + encodeURIComponent(q || '') + '&navigate=yes';
+export const wazeLugar = l => waze([l.nome, l.endereco].filter(Boolean).join(', '));
 export const proxMes = s => { const d = pd(s), dia = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + 1); const fim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); d.setDate(Math.min(dia, fim)); return iso(d); };
 
 export const CAT_DESPESA = ['Moradia', 'Mercado', 'Contas de casa', 'Transporte', 'Saúde', 'Lazer', 'Restaurantes', 'Educação', 'Pets', 'Assinaturas', 'Outros'];
