@@ -35,6 +35,7 @@ before(async () => {
     vistos.push({ m: req.method, url: req.url, corpo });
     if (req.url.startsWith('/api/admin/bookings') && req.method === 'GET') return send(200, { bookings: [{ id: 1, name: 'Maria', slot: '2026-12-12T09:00', status: 'pendente', service: 'idosos' }], total: 1, counts: { pendente: 1 } });
     if (req.url === '/api/admin/bookings/1' && req.method === 'PATCH') return send(200, { booking: { id: 1, status: JSON.parse(corpo).status } });
+    if (req.url === '/api/admin/bookings' && req.method === 'POST' && !JSON.parse(corpo).force) return send(409, { error: 'Fica apertado.', conflito: { slot: '2026-12-12T09:00', name: 'Maria', gap: 0 }, forcar: true });
     send(200, { ok: true });
   });
   await new Promise(r => painel.listen(0, '127.0.0.1', r));
@@ -66,7 +67,17 @@ test('card da Gabi: ligar com a senha, repassar ao painel e restringir a uma pes
 
   // Só as rotas liberadas passam; produtos, pedidos e fotos continuam só no site dela
   assert.equal((await g('/fisio/painel/orders')).status, 404);
-  assert.equal((await g('/fisio/painel/prices', 'PUT', {})).status, 404);
+  assert.equal((await g('/fisio/painel/products', 'POST', {})).status, 404);
+  assert.equal((await g('/fisio/painel/payments/1', 'PATCH', {})).status, 404);
+  // Ajustes, tabela de preços e pagamentos passam
+  assert.equal((await g('/fisio/painel/settings')).status, 200);
+  assert.equal((await g('/fisio/painel/prices', 'PUT', { service: 'idosos', plan: 'avulso', price: '150' })).status, 200);
+  assert.equal((await g('/fisio/painel/payments', 'POST', { packageId: 1, amount: '100', method: 'pix' })).status, 200);
+  assert.equal(vistos.at(-1).url, '/api/admin/payments');
+  // Horário apertado: o app recebe os detalhes para perguntar "marcar mesmo assim?"
+  const ap = await g('/fisio/painel/bookings', 'POST', { slots: ['2026-12-12T08:00'] });
+  assert.equal(ap.status, 409); assert.equal(ap.json.forcar, true); assert.equal(ap.json.conflito.name, 'Maria'); assert.equal(ap.json.erro, 'Fica apertado.');
+  assert.equal((await g('/fisio/painel/bookings', 'POST', { slots: ['2026-12-12T08:00'], force: true })).status, 200);
   assert.equal((await g('/fisio/painel/../login', 'POST', {})).status, 404);
 
   // Sessão do painel expirou: entra de novo sozinho

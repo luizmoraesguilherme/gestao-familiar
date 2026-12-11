@@ -38,7 +38,9 @@ const ROTAS = [
   ['GET', /^clients$/], ['GET', /^clients\/\d+$/], ['PATCH', /^clients\/\d+$/], ['DELETE', /^clients\/\d+$/], ['DELETE', /^bookings\/\d+$/], ['DELETE', /^packages\/\d+$/],
   ['GET', /^packages$/], ['PATCH', /^packages\/\d+$/],
   ['GET', /^blocks$/], ['POST', /^blocks$/], ['DELETE', /^blocks\/\d{4}-\d{2}-\d{2}$/],
-  ['GET', /^prices$/],
+  ['GET', /^prices$/], ['PUT', /^prices$/],
+  ['GET', /^settings$/], ['PUT', /^settings$/],
+  ['GET', /^payments$/], ['POST', /^payments$/], ['DELETE', /^payments\/\d+$/],
   ['GET', /^finance$/], ['GET', /^expenses$/], ['POST', /^expenses$/], ['DELETE', /^expenses\/\d+$/]
 ];
 
@@ -133,7 +135,8 @@ export function montarFisio(app, { segredo }) {
       const qs = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
       const corpo = ['POST', 'PATCH', 'PUT'].includes(req.method) ? req.body : undefined;
       const { status, j } = await chamar(req.method, caminho, qs, corpo);
-      if (status >= 400) return res.status(status === 401 ? 502 : status).json({ erro: j.error || 'O painel da Gabi não respondeu.' });
+      // Conflito de horário vem com os detalhes para o app perguntar "marcar mesmo assim?"
+      if (status >= 400) return res.status(status === 401 ? 502 : status).json({ erro: j.error || 'O painel da Gabi não respondeu.', conflito: j.conflito, forcar: j.forcar });
       res.json(j);
     } catch (e) {
       if (e.status) return res.status(e.status === 401 ? 502 : e.status).json({ erro: e.message, religar: e.religar || undefined });

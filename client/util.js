@@ -9,7 +9,7 @@ export const brlCurto = v => Number(v || 0).toLocaleString('pt-BR', { style: 'cu
 export const dataBR = (s, o = { day: 'numeric', month: 'short' }) => s ? pd(s).toLocaleDateString('pt-BR', o) : '';
 export const nomeMes = m => { const s = pd(m).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); return s[0].toUpperCase() + s.slice(1); };
 export const somaMes = (m, n) => { const d = pd(m); d.setMonth(d.getMonth() + n); return ym(d); };
-export const num = s => { s = String(s ?? '').trim().replace(/[R$\s]/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); return Number(s) || 0; };
+export const num = s => { s = String(s ?? '').trim().replace(/[R$\s]/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); return Number(s) || 0; };
 export const saudacao = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
 export const linkSeguro = u => /^https:\/\//i.test(u || '') ? u : null;
 export const mapa = l => linkSeguro(l.link) || 'https://maps.apple.com/?q=' + encodeURIComponent([l.nome, l.endereco].filter(Boolean).join(' '));

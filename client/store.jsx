@@ -7,7 +7,7 @@ const VAZIO = { contas: [], lancamentos: [], orcamentos: [], metas: [], eventos:
 export async function api(url, opts = {}) {
   const r = await fetch('/api' + url, { credentials: 'same-origin', headers: { 'content-type': 'application/json' }, ...opts, body: opts.body ? JSON.stringify(opts.body) : undefined });
   let j = null; try { j = await r.json(); } catch {}
-  if (!r.ok) { const e = new Error(j?.erro || 'Sem conexão. Tente de novo.'); e.status = r.status; throw e; }
+  if (!r.ok) { const e = new Error(j?.erro || 'Sem conexão. Tente de novo.'); e.status = r.status; e.dados = j; throw e; }
   return j;
 }
 
