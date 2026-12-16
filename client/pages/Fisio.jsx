@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, HeartPulse, Lock, Check, X, MessageCircle, MapPin, CalendarOff, Package, Users, Plus, Search, ChevronRight, Clock, CalendarDays, List, CalendarClock, Pencil, Trash2, Settings, Navigation, Cake, UserX, Wallet, CalendarPlus, Repeat } from 'lucide-react';
+import { ArrowLeft, HeartPulse, Lock, Check, X, MessageCircle, MapPin, CalendarOff, Package, Users, Plus, Search, ChevronRight, Clock, CalendarDays, List, CalendarClock, Pencil, Trash2, Settings, Navigation, Cake, UserX, Wallet, CalendarPlus, Repeat, Contact } from 'lucide-react';
 import { api, useApp } from '../store.jsx';
 import { Abas, Avatar, Barra, Formulario, Kpis, Sheet, Vazio } from '../ui.jsx';
 import { brl, brlCurto, dataBR, hoje, ym } from '../util.js';
@@ -9,6 +9,7 @@ import { Financeiro } from './FisioFinanceiro.jsx';
 import { Anamnese, ResumoAnamnese } from './FisioAnamnese.jsx';
 import { Concluir, Pagamento } from './FisioPagamento.jsx';
 import { Ajustes } from './FisioAjustes.jsx';
+import { ImportarContatos } from './FisioImportar.jsx';
 
 // Resumo para o card da tela inicial (cacheado para não piscar ao voltar)
 let cacheResumo = null;
@@ -208,18 +209,18 @@ function Painel({ ajustes, setAjustes }) {
           : <Item key={b.id} b={b} acoes={b.status === 'concluido' ? <span className="fis-st" style={{ color: 'var(--ok)' }}>Feito</span> : b.status === 'faltou' ? <span className="fis-st neg">Faltou</span> : <span className="fis-st sol-t">Pedido</span>} />)
           : <Vazio icone={CalendarDays} titulo={folgas.has(dia) ? 'Dia de folga' : 'Nada marcado'} texto={folgas.has(dia) ? 'O site não oferece este dia.' : 'Agende um atendimento ou marque folga.'} />}
           <div className="fis-pac-acts" style={{ marginTop: 10 }}>
-            {dia >= h && <button className="mini ok" onClick={() => setNovo({ dia })}><Plus size={15} /> Agendar neste dia</button>}
+            <button className="mini ok" onClick={() => setNovo({ dia })}><Plus size={15} /> {dia >= h ? 'Agendar neste dia' : 'Lançar sessão feita'}</button>
             {dia >= h && <button className="mini" onClick={() => folga(dia, folgas.has(dia))}><CalendarOff size={15} /> {folgas.has(dia) ? 'Tirar folga' : 'Marcar folga'}</button>}
           </div></div>
       </>}
       <details className="fis-folgas"><summary>Folgas marcadas ({d.folgas.length})</summary><Folgas d={d} recarregar={tudo} /></details>
     </>}
 
-    {aba === 'clientes' && <Clientes abrir={setCliente} versao={versao} />}
+    {aba === 'clientes' && <Clientes abrir={setCliente} versao={versao} mudou={tudo} />}
     {aba === 'pacotes' && <Pacotes d={d} svc={svc} recarregar={tudo} agendar={p => setNovo({ pacote: p })} renovar={p => setNovo({ cliente: { name: p.name, phone: p.phone, address: p.address }, servico: p.service, plano: p.sessions, preco: p.price })} />}
     {aba === 'fin' && <Financeiro svc={svc} abrirAjustes={() => setAjustes(true)} versao={versao} />}
 
-    {aba !== 'fin' && <button className="fab fab-fis" onClick={() => setNovo({ dia: vista === 'cal' && dia >= h ? dia : null })} aria-label="Novo agendamento"><Plus size={30} /></button>}
+    {aba !== 'fin' && <button className="fab fab-fis" onClick={() => setNovo({ dia: vista === 'cal' ? dia : null })} aria-label="Novo agendamento"><Plus size={30} /></button>}
     <Sheet aberto={!!novo} fechar={() => setNovo(null)} titulo={novo?.pacote ? 'Agendar sessões do pacote' : 'Novo agendamento'}>{novo && <NovoAgendamento servicos={d.servicos} precos={d.precos} pacote={novo.pacote} dia={novo.dia} cliente={novo.cliente} servico={novo.servico} plano={novo.plano} preco={novo.preco} fechar={() => setNovo(null)} pronto={tudo} />}</Sheet>
     <Sheet aberto={!!at} fechar={() => setAt(null)} titulo={at?.name || 'Atendimento'}>{at && <Atendimento key={at.id} b={at} svc={svc(at.service)} servicos={d.servicos} h={h} mudar={mudar} recarregar={tudo} verCliente={b => { setAt(null); setCliente(b); }} fechar={() => setAt(null)} />}</Sheet>
     <Sheet aberto={!!concluir} fechar={() => setConcluir(null)} titulo={concluir ? `Concluir: ${primeiro(concluir.name)} às ${concluir.slot.slice(11)}` : ''}>{concluir && <Concluir key={concluir.id} b={concluir} svc={svc(concluir.service)} fechar={() => setConcluir(null)} pronto={tudo} />}</Sheet>
@@ -233,7 +234,8 @@ const proxAniv = (c, h) => { const a = aniversario(c.birthday, h); return a && a
 const sumida = c => !c.nextSlot && !c.packagesActive && c.daysSince != null && c.daysSince >= 30;
 const FILTROS = [['todas', 'Todas', () => true], ['aniv', 'Aniversários', (c, h) => !!proxAniv(c, h)], ['sumidas', 'Sumidas', sumida], ['devendo', 'Com saldo', c => c.toReceive > 0]];
 
-function Clientes({ abrir, versao }) {
+function Clientes({ abrir, versao, mudou }) {
+  const [imp, setImp] = useState(false);
   const [q, setQ] = useState(''); const [lista, setLista] = useState(null); const [filtro, setFiltro] = useState('todas');
   useEffect(() => { const t = setTimeout(() => fisio('clients?q=' + encodeURIComponent(q)).then(r => setLista(r.clients)).catch(() => setLista([])), q ? 250 : 0); return () => clearTimeout(t); }, [q, versao]);
   const h = hoje();
@@ -247,10 +249,11 @@ function Clientes({ abrir, versao }) {
     if (filtro === 'aniv' && an) return { txt: an.dias === 0 ? `Faz ${an.idade} anos hoje!` : `Faz ${an.idade} anos em ${dataBR(an.dia)}${an.dias === 1 ? ' (amanhã)' : ''}`, msg: MSG.aniversario(c.name), rot: 'Parabéns' };
     if (filtro === 'sumidas') return { txt: `Última sessão há ${c.daysSince} dias · ${c.done} feita${c.done === 1 ? '' : 's'}`, msg: MSG.saudade(c.name), rot: 'Chamar' };
     if (filtro === 'devendo') return { txt: `${brl(c.toReceive)} em aberto`, msg: MSG.cobranca(c.name, 'dos seus atendimentos', brl(c.toReceive)), rot: 'Cobrar' };
-    return { txt: [c.nextSlot ? `Próximo ${dataBR(c.nextSlot.slice(0, 10), { day: '2-digit', month: '2-digit' })} ${c.nextSlot.slice(11)}` : null, c.done ? `${c.done} sess${c.done === 1 ? 'ão' : 'ões'}` : 'Nova', c.missed ? `${c.missed} falta${c.missed > 1 ? 's' : ''}` : null, c.packagesActive ? 'pacote' : null].filter(Boolean).join(' · ') };
+    return { txt: [c.nextSlot ? `Próximo ${dataBR(c.nextSlot.slice(0, 10), { day: '2-digit', month: '2-digit' })} ${c.nextSlot.slice(11)}` : null, c.done ? `${c.done} sess${c.done === 1 ? 'ão' : 'ões'}` : c.contactOnly ? 'Da agenda, sem atendimento ainda' : 'Nova', c.missed ? `${c.missed} falta${c.missed > 1 ? 's' : ''}` : null, c.packagesActive ? 'pacote' : null].filter(Boolean).join(' · ') };
   };
   return <>
-    <label className="busca"><Search size={18} /><input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Nome, telefone ou endereço" aria-label="Buscar cliente" /></label>
+    <div className="fis-busca-imp"><label className="busca"><Search size={18} /><input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Nome ou telefone" aria-label="Buscar cliente" /></label>
+      <button type="button" className="mini" onClick={() => setImp(true)} aria-label="Importar da agenda do celular"><Contact size={16} /> Importar</button></div>
     <div className="pills scroll">{FILTROS.map(([k, t, f]) => { const n = k === 'todas' ? 0 : (lista || []).filter(c => f(c, h)).length; return <button key={k} className={'pill' + (filtro === k ? ' on' : '')} onClick={() => setFiltro(k)}>{t}{n ? ` (${n})` : ''}</button>; })}</div>
     <div className="card">{lista == null ? <p className="mute" style={{ margin: 8 }}>Carregando…</p> : vis.length ? vis.map(c => { const l = linha(c), an = proxAniv(c, h); return <div key={c.key} className="row">
       <button className="grow txt fis-cli" onClick={() => abrir(c)}>
@@ -260,7 +263,8 @@ function Clientes({ abrir, versao }) {
       {l.msg ? <a className="mini ok" href={wa(c.phone, l.msg)} target="_blank" rel="noopener"><MessageCircle size={15} /> {l.rot}</a>
         : c.toReceive > 0 ? <span className="val sol-t">{brlCurto(c.toReceive)}</span> : <ChevronRight size={18} className="mute" />}</div>; })
       : <Vazio icone={Users} titulo={q ? 'Ninguém encontrado' : filtro === 'aniv' ? 'Nenhum aniversário nos próximos 30 dias' : filtro === 'sumidas' ? 'Ninguém sumido' : filtro === 'devendo' ? 'Ninguém com saldo em aberto' : 'Sem clientes ainda'}
-        texto={q ? 'Tente outro nome ou telefone.' : filtro === 'aniv' ? 'A data de nascimento entra pela anamnese da cliente.' : filtro === 'sumidas' ? 'Aparece aqui quem não vem há mais de 30 dias e não tem nada marcado.' : filtro === 'devendo' ? 'Tudo recebido.' : 'Toque no + para agendar a primeira ou espere alguém marcar pelo site.'} />}</div>
+        texto={q ? 'Tente outro nome ou telefone.' : filtro === 'aniv' ? 'A data de nascimento entra pela anamnese da cliente.' : filtro === 'sumidas' ? 'Aparece aqui quem não vem há mais de 30 dias e não tem nada marcado.' : filtro === 'devendo' ? 'Tudo recebido.' : 'Toque no + para agendar a primeira, importe da agenda do celular ou espere alguém marcar pelo site.'} />}</div>
+    <Sheet aberto={imp} fechar={() => setImp(false)} titulo="Importar da agenda">{imp && <ImportarContatos fechar={() => setImp(false)} pronto={mudou} />}</Sheet>
   </>;
 }
 

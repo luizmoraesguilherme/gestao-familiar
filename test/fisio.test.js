@@ -74,6 +74,9 @@ test('card da Gabi: ligar com a senha, repassar ao painel e restringir a uma pes
   assert.equal((await g('/fisio/painel/prices', 'PUT', { service: 'idosos', plan: 'avulso', price: '150' })).status, 200);
   assert.equal((await g('/fisio/painel/payments', 'POST', { packageId: 1, amount: '100', method: 'pix' })).status, 200);
   assert.equal(vistos.at(-1).url, '/api/admin/payments');
+  // Importar contatos da agenda passa
+  assert.equal((await g('/fisio/painel/clients/import', 'POST', { contacts: [] })).status, 200);
+  assert.equal(vistos.at(-1).url, '/api/admin/clients/import');
   // Horário apertado: o app recebe os detalhes para perguntar "marcar mesmo assim?"
   const ap = await g('/fisio/painel/bookings', 'POST', { slots: ['2026-12-12T08:00'] });
   assert.equal(ap.status, 409); assert.equal(ap.json.forcar, true); assert.equal(ap.json.conflito.name, 'Maria'); assert.equal(ap.json.erro, 'Fica apertado.');

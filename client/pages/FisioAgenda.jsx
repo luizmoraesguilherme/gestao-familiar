@@ -31,7 +31,7 @@ export function SlotRow({ valor: v, mudar, outros = [], n, remover, servico, exc
   const aviso = hora && conf(hora) && !conf(hora).exact ? conf(hora) : null;
   return <div className="slot-row">
     <div className="slot-top"><b>{n ? `Sessão ${n}` : 'Dia e horário'}</b>{remover && <button type="button" className="ico" onClick={remover} aria-label="Tirar sessão"><Trash2 size={18} /></button>}</div>
-    <input type="date" value={dia} min={hoje()} onChange={e => mudar(e.target.value ? `${e.target.value}T${hora || ''}` : '')} aria-label="Dia" />
+    <input type="date" value={dia} onChange={e => mudar(e.target.value ? `${e.target.value}T${hora || ''}` : '')} aria-label="Dia" />
     {dia && g && <>
       {g.blocked && <small className="neg">Dia marcado como folga{g.blocked.reason ? ` (${g.blocked.reason})` : ''}.</small>}
       {!g.open && <small className="sol-t">Ela não costuma atender nesse dia, mas dá para marcar em outro horário.</small>}
@@ -59,6 +59,7 @@ export function NovoAgendamento({ servicos, precos, pacote, dia, cliente, servic
   const [clientes, setClientes] = useState(null); const [modo, setModo] = useState(cliente ? 'escolhida' : 'buscar'); const [busca, setBusca] = useState('');
   const [env, setEnv] = useState(false); const [feito, setFeito] = useState(null);
   const [pagou, setPagou] = useState(null); const [quanto, setQuanto] = useState('');
+  const [historico, setHistorico] = useState(true); const [diaPag, setDiaPag] = useState('');
   useEffect(() => { if (!pacote) fisio('clients?sort=name').then(r => { setClientes(r.clients); if (!r.clients.length && !cliente) setModo('nova'); }).catch(() => setClientes([])); }, [pacote, cliente]);
   useEffect(() => { setSlots(s => s.length > total ? s.slice(0, total) : s); }, [total]);
   const set = (k, v) => setC(s => ({ ...s, [k]: v }));
@@ -72,6 +73,10 @@ export function NovoAgendamento({ servicos, precos, pacote, dia, cliente, servic
     const [d, h] = base.split('T'); setSlots(Array.from({ length: total }, (_, i) => `${somaDias(d, 7 * i)}T${h}`)); };
   const validos = slots.filter(s => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s));
   const podePagar = !pacote && (total > 1 || validos.length <= 1);
+  // Sessões com data/hora que já passou: entram como feitas (histórico de pacote já começado)
+  const agora = (() => { const d = new Date(); return `${hoje()}T${pad(d.getHours())}:${pad(d.getMinutes())}`; })();
+  const passadas = validos.filter(s => s < agora), feitas = historico ? passadas.length : 0;
+  const pagDia = diaPag || (passadas.length && historico ? passadas[0].slice(0, 10) : hoje());
   const marcarPagou = k => { setPagou(k); if (k && !quanto && precoFinal != null) setQuanto(emReais(precoFinal)); };
 
   const salvar = async e => {
@@ -81,20 +86,21 @@ export function NovoAgendamento({ servicos, precos, pacote, dia, cliente, servic
     if (pagou && !valor(quanto)) return avisar('Quanto ela já pagou?');
     setEnv(true);
     try {
-      const corpo = pacote ? { packageId: pacote.id, slots: validos } : { ...c, sessions: total, slots: validos, price: c.price || undefined, payment: podePagar && pagou ? { amount: quanto, method: pagou } : undefined };
+      const corpo = pacote ? { packageId: pacote.id, slots: validos } : { ...c, sessions: total, slots: validos, price: c.price || undefined, payment: podePagar && pagou ? { amount: quanto, method: pagou, day: pagDia } : undefined };
+      if (feitas) corpo.done = true;
       const r = await comConflito(force => fisio('bookings', { method: 'POST', body: { ...corpo, force } }));
-      setFeito({ bookings: r.bookings, pago: podePagar && pagou ? { v: valor(quanto), metodo: pagou } : null }); pronto?.();
+      setFeito({ bookings: r.bookings, pago: podePagar && pagou ? { v: valor(quanto), metodo: pagou, dia: pagDia } : null }); pronto?.();
     } catch (err) { avisar(err.message); } finally { setEnv(false); }
   };
 
-  if (feito) return <div className="form fis-ok">
+  if (feito) { const futuras = feito.bookings.filter(b => b.status !== 'concluido'); return <div className="form fis-ok">
     <span className="fis-ico"><Check size={30} /></span>
-    <b className="obj-n" style={{ justifyContent: 'center' }}>Agendado!</b>
-    <div className="card" style={{ boxShadow: 'none', background: 'var(--campo)', margin: 0 }}>{feito.bookings.map(b => <div key={b.id} className="row"><CalendarClock size={18} color="var(--fis)" /><span className="grow t">{diaLongo(b.slot.slice(0, 10))} às {b.slot.slice(11)}</span></div>)}</div>
-    {feito.pago && <p className="fis-tudo-pago" style={{ justifyContent: 'center' }}><Check size={18} /> Pagamento de {brl(feito.pago.v)} ({nomeMetodo(feito.pago.metodo)}) registrado</p>}
-    <a className="btn grande btn-fis" href={wa(feito.bookings[0].phone, MSG.confirmacao(feito.bookings, svc))} target="_blank" rel="noopener" onClick={fechar}><MessageCircle size={20} /> Enviar confirmação no WhatsApp</a>
+    <b className="obj-n" style={{ justifyContent: 'center' }}>{futuras.length ? 'Agendado!' : 'Histórico lançado!'}</b>
+    <div className="card" style={{ boxShadow: 'none', background: 'var(--campo)', margin: 0 }}>{feito.bookings.map(b => <div key={b.id} className="row">{b.status === 'concluido' ? <Check size={18} color="var(--ok)" /> : <CalendarClock size={18} color="var(--fis)" />}<span className="grow t">{diaLongo(b.slot.slice(0, 10))} às {b.slot.slice(11)}</span>{b.status === 'concluido' && <small className="mute">feita</small>}</div>)}</div>
+    {feito.pago && <p className="fis-tudo-pago" style={{ justifyContent: 'center' }}><Check size={18} /> Pagamento de {brl(feito.pago.v)} ({nomeMetodo(feito.pago.metodo)}) registrado{feito.pago.dia !== hoje() ? ` em ${feito.pago.dia.split('-').reverse().join('/')}` : ''}</p>}
+    {futuras.length > 0 && <a className="btn grande btn-fis" href={wa(futuras[0].phone, MSG.confirmacao(futuras, svc))} target="_blank" rel="noopener" onClick={fechar}><MessageCircle size={20} /> Enviar confirmação no WhatsApp</a>}
     <button type="button" className="btn leve grande" onClick={fechar}>Fechar</button>
-  </div>;
+  </div>; }
 
   return <form className="form" onSubmit={salvar}>
     {pacote ? <div className="fis-pac-info"><b className="t">{pacote.name}</b><small className="mute">{svc} · {(pacote.used ?? pacote.done) + pacote.scheduled} de {pacote.sessions} sessões já marcadas ou feitas · faltam {faltam}</small></div> : <>
@@ -128,14 +134,21 @@ export function NovoAgendamento({ servicos, precos, pacote, dia, cliente, servic
       </div>}
       {total > 1 && <small className="mute">Pode marcar só algumas agora e o resto depois, pela aba Pacotes.</small>}
     </div>
+    {passadas.length > 0 && <div className="fis-hist">
+      <b>{passadas.length === 1 ? 'Essa data já passou' : `${passadas.length} sessões com data que já passou`}</b>
+      <div className="pills">{[[true, 'Já aconteceram'], [false, 'Ainda vão acontecer']].map(([k, t]) => <button type="button" key={String(k)} className={'pill' + (historico === k ? ' on' : '')} onClick={() => setHistorico(k)}>{t}</button>)}</div>
+      <small className="mute">{historico ? `Entram como feitas e já contam no ${pacote || total > 1 ? 'pacote' : 'histórico'}. Não manda mensagem para a cliente e não ocupa a agenda.` : 'Ficam como marcadas, para você concluir uma por uma.'}</small>
+    </div>}
     {!pacote && <>
       {podePagar && <div className="campo"><label>Já pagou?</label>
         <div className="pills">{[[null, 'Ainda não'], ...METODOS.filter(m => m[0] !== 'outro')].map(([k, t]) => <button type="button" key={String(k)} className={'pill' + (pagou === k ? ' on' : '')} onClick={() => marcarPagou(k)}>{t}</button>)}</div>
-        {pagou && <input inputMode="decimal" value={quanto} placeholder="Quanto (R$)" aria-label="Quanto já pagou" onChange={e => setQuanto(e.target.value)} style={{ marginTop: 8 }} />}</div>}
+        {pagou && <input inputMode="decimal" value={quanto} placeholder="Quanto (R$)" aria-label="Quanto já pagou" onChange={e => setQuanto(e.target.value)} style={{ marginTop: 8 }} />}
+        {pagou && <div className="campo" style={{ marginTop: 8 }}><label htmlFor="n_pdia">Dia em que pagou</label><input id="n_pdia" type="date" value={pagDia} max={hoje()} onChange={e => setDiaPag(e.target.value)} />
+          {pagDia !== hoje() && <small className="mute">Entra no financeiro de {nomeMes(pagDia.slice(0, 7)).toLowerCase()}, não no mês de hoje.</small>}</div>}</div>}
       <div className="campo"><label htmlFor="n_para">Para quem (se não for a própria cliente)</label><input id="n_para" value={c.forWhom} placeholder="Ex.: mãe dela, Dona Maria" onChange={e => set('forWhom', e.target.value)} /></div>
       <div className="campo"><label htmlFor="n_obs">Observações</label><textarea id="n_obs" value={c.notes} placeholder="Queixa, cuidados, portaria…" onChange={e => set('notes', e.target.value)} /></div>
     </>}
-    <div className="acts"><button className="btn btn-fis" disabled={env}>{env ? 'Agendando…' : validos.length > 1 ? `Agendar ${validos.length} sessões` : 'Agendar'}</button></div>
+    <div className="acts"><button className="btn btn-fis" disabled={env}>{env ? 'Salvando…' : feitas && feitas === validos.length ? (validos.length > 1 ? `Lançar ${validos.length} sessões feitas` : 'Lançar sessão feita') : validos.length > 1 ? `Agendar ${validos.length} sessões` : 'Agendar'}</button></div>
   </form>;
 }
 

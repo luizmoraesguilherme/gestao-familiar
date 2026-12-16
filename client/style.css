@@ -335,3 +335,9 @@ button.kpi{cursor:pointer}.kpi.on{background:color-mix(in srgb,var(--k) 11%,var(
 .sug svg{color:var(--com);flex:none}
 .cd-rec svg{color:var(--com)}
 .nw{white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+/* Importar contatos e histórico */
+.fis-busca-imp{display:flex;gap:8px;align-items:flex-start}.fis-busca-imp .busca{flex:1}.fis-busca-imp .mini{flex:none;height:46px;display:inline-flex;align-items:center;gap:5px}
+.fis-imp-passos{background:var(--campo);border-radius:16px;padding:12px 14px}.fis-imp-passos p{margin:6px 0;line-height:1.4}
+
+.fis-imp-lista{max-height:52vh;overflow:auto;padding:4px 10px}.fis-imp-lista .row{cursor:pointer}.fis-imp-fora{opacity:.55;cursor:default!important}
+.fis-hist{background:light-dark(#fff6e6,#3a3020);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;align-items:stretch;text-align:left}.fis-hist small{line-height:1.35}.fis-hist .pills{justify-content:flex-start}.fis-hist b{align-self:flex-start}
