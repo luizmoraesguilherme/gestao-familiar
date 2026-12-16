@@ -27,20 +27,24 @@ export function ResumoAnamnese({ a, abrir }) {
       {ok ? <>
         {a.queixa && <small>{a.queixa.length > 90 ? a.queixa.slice(0, 90) + '…' : a.queixa}{a.dor_nivel != null && a.dor_nivel !== '' ? ` · dor ${a.dor_nivel}/10` : ''}</small>}
         {a.condicoes?.length > 0 && <span className="fis-alertas">{a.condicoes.map(c => <span key={c}><AlertTriangle size={12} /> {c}</span>)}</span>}
-        <small className="mute">Atualizada em {dataBR(a.atualizado_em?.slice(0, 10), { day: 'numeric', month: 'short', year: 'numeric' })}</small>
+        <small className="mute">{a.preenchida_pela_cliente_em ? 'Ela preencheu pelo link' : 'Atualizada'} em {dataBR(a.atualizado_em?.slice(0, 10), { day: 'numeric', month: 'short', year: 'numeric' })}</small>
       </> : <small className="mute">Ainda não preenchida. Toque para fazer a avaliação.</small>}
     </span>
   </button>;
 }
 
-export function Anamnese({ inicial, salvar, voltar }) {
+// Na ficha que a cliente preenche pelo link: sem os campos da avaliação dela e com perguntas na segunda pessoa
+const SO_GABI = ['pressao', 'conduta', 'observacoes'];
+const PERGUNTA = { queixa: ['O que te trouxe até a fisioterapia?', 'Conte com suas palavras'], historia: ['Como começou?', 'O que já tentou, se tem diagnóstico'], objetivos: ['O que você quer conseguir com o tratamento?', 'Ex.: voltar a caminhar sem dor'], medico: ['Médico que te acompanha', 'Nome e especialidade'], atividade: ['Faz atividade física?', 'Qual e quantas vezes por semana'], fuma: ['Fumo'], agua: ['Bebo água suficiente'] };
+
+export function Anamnese({ inicial, salvar, voltar, publico }) {
   const [v, setV] = useState(() => ({ ...(inicial || {}) }));
   const [env, setEnv] = useState(false);
   const set = (k, x) => setV(s => ({ ...s, [k]: x }));
   const toggle = (k, x) => setV(s => { const l = Array.isArray(s[k]) ? s[k] : []; return { ...s, [k]: l.includes(x) ? l.filter(y => y !== x) : [...l, x] }; });
-  const enviar = async e => { e.preventDefault(); setEnv(true); const { atualizado_em, ...dados } = v; await salvar(dados); setEnv(false); };
+  const enviar = async e => { e.preventDefault(); setEnv(true); const { atualizado_em, ...dados } = v; try { await salvar(dados); } finally { setEnv(false); } };
   return <form className="form fis-anam" onSubmit={enviar}>
-    {SECOES.map(([titulo, campos]) => <fieldset key={titulo}><legend>{titulo}</legend>
+    {SECOES.map(([titulo, cs]) => { const campos = publico ? cs.filter(c => !SO_GABI.includes(c[0])).map(([k, l, t, x]) => PERGUNTA[k] ? [k, PERGUNTA[k][0], t, PERGUNTA[k][1] ?? x] : [k, l, t, x]) : cs; return <fieldset key={titulo}><legend>{publico && titulo === 'Plano' ? 'Objetivo' : titulo}</legend>
       {campos.map(([k, label, tipo, extra]) => <div className="campo" key={k}>
         {tipo !== 'bool' && <label htmlFor={'an_' + k}>{label}</label>}
         {tipo === 'area' ? <textarea id={'an_' + k} value={v[k] ?? ''} placeholder={extra} onChange={e => set(k, e.target.value)} />
@@ -49,7 +53,7 @@ export function Anamnese({ inicial, salvar, voltar }) {
           : tipo === 'bool' ? <button type="button" className={'toggle' + (v[k] ? ' on' : '')} onClick={() => set(k, !v[k])}><span className="tg"><Check size={14} /></span>{label}</button>
           : <input id={'an_' + k} type={tipo} value={v[k] ?? ''} placeholder={extra} onChange={e => set(k, e.target.value)} />}
       </div>)}
-    </fieldset>)}
-    <div className="acts"><button type="button" className="btn leve" onClick={voltar}>Voltar</button><button className="btn btn-fis" disabled={env}>{env ? 'Salvando…' : 'Salvar anamnese'}</button></div>
+    </fieldset>; })}
+    <div className="acts">{voltar && <button type="button" className="btn leve" onClick={voltar}>Voltar</button>}<button className="btn btn-fis" disabled={env}>{env ? (publico ? 'Enviando…' : 'Salvando…') : publico ? 'Enviar ficha' : 'Salvar anamnese'}</button></div>
   </form>;
 }

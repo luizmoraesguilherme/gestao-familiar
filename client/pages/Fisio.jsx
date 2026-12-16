@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, HeartPulse, Lock, Check, X, MessageCircle, MapPin, CalendarOff, Package, Users, Plus, Search, ChevronRight, Clock, CalendarDays, List, CalendarClock, Pencil, Trash2, Settings, Navigation, Cake, UserX, Wallet, CalendarPlus, Repeat, Contact } from 'lucide-react';
+import { ArrowLeft, HeartPulse, Lock, Check, X, MessageCircle, MapPin, CalendarOff, Package, Users, Plus, Search, ChevronRight, Clock, CalendarDays, List, CalendarClock, Pencil, Trash2, Settings, Navigation, Cake, UserX, Wallet, CalendarPlus, Repeat, Contact, Send, Copy } from 'lucide-react';
 import { api, useApp } from '../store.jsx';
 import { Abas, Avatar, Barra, Formulario, Kpis, Sheet, Vazio } from '../ui.jsx';
 import { brl, brlCurto, dataBR, hoje, ym } from '../util.js';
@@ -268,6 +268,17 @@ function Clientes({ abrir, versao, mudou }) {
   </>;
 }
 
+// Link para a cliente preencher a anamnese sozinha (sem login, 7 dias, uma vez só)
+function LinkFicha({ chave, cli }) {
+  const { avisar } = useApp();
+  const [link, setLink] = useState(null); const [env, setEnv] = useState(false);
+  const gerar = async () => { setEnv(true); try { const r = await fisio(`clients/${chave}/form-link`, { method: 'POST' }); setLink(`${location.origin}/anamnese/${r.token}`); } catch (e) { avisar(e.message); } finally { setEnv(false); } };
+  const copiar = async () => { try { await navigator.clipboard.writeText(link); avisar('Link copiado.'); } catch { avisar(link); } };
+  if (!link) return <button type="button" className="mini" style={{ alignSelf: 'flex-start' }} disabled={env} onClick={gerar}><Send size={14} /> {env ? 'Criando link…' : 'Mandar ficha para ela preencher'}</button>;
+  return <div className="fis-link-ficha"><small className="mute">Link pronto: vale 7 dias e funciona uma vez. As respostas entram direto na anamnese (o que ela deixar em branco não apaga nada).</small>
+    <div className="dois-btn"><a className="btn btn-fis" href={wa(cli.phone, MSG.ficha(cli.name, link))} target="_blank" rel="noopener"><MessageCircle size={18} /> WhatsApp</a><button type="button" className="btn leve" onClick={copiar}><Copy size={18} /> Copiar</button></div></div>;
+}
+
 function FichaCliente({ c, svc, agendar, mudou, fechar, abrirAt }) {
   const { avisar } = useApp();
   const [d, setD] = useState(null); const [editar, setEditar] = useState(false); const [nota, setNota] = useState(null); const [conf, setConf] = useState(false); const [anam, setAnam] = useState(false);
@@ -297,6 +308,7 @@ function FichaCliente({ c, svc, agendar, mudou, fechar, abrirAt }) {
     {dc && <Kpis itens={[{ t: 'Atendimentos', v: dc.done, s: `${dc.upcoming} marcado${dc.upcoming === 1 ? '' : 's'}${dc.missed ? ` · ${dc.missed} falta${dc.missed > 1 ? 's' : ''}` : ''}` },
       { t: 'Já pagou', v: brlCurto(dc.paidTotal), s: dc.toReceive ? `${brlCurto(dc.toReceive)} a receber` : 'nada em aberto' }]} />}
     {d && !d.erro && <ResumoAnamnese a={d.anamnese} abrir={() => setAnam(true)} />}
+    {d && !d.erro && <LinkFicha chave={key} cli={cli} />}
     {proximas.length > 0 && <a className="btn leve grande" href={wa(cli.phone, MSG.proximas(cli.name, proximas, svc))} target="_blank" rel="noopener"><MessageCircle size={18} /> Enviar próximas sessões ({proximas.length})</a>}
     {nota !== null && <div className="campo"><label htmlFor="c_nota">Anotações (só a Gabi vê)</label><textarea id="c_nota" value={nota} placeholder="Cuidados, preferências, portaria, quem recebe…" onChange={e => setNota(e.target.value)} onBlur={() => nota !== (d?.notes ?? '') && salvarNota()} /></div>}
     {d?.packages?.length > 0 && <><b>Pacotes</b>{d.packages.map(p => <div key={p.id} className="fis-pac-mini"><span className="meta-r"><span>{svc(p.service)} · {p.used ?? p.done}/{p.sessions} sessões · {p.status === 'ativo' ? (p.expired ? 'vencido' : 'ativo') : STATUS[p.status]?.[0] || p.status}</span>

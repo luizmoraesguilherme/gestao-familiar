@@ -341,3 +341,8 @@ button.kpi{cursor:pointer}.kpi.on{background:color-mix(in srgb,var(--k) 11%,var(
 
 .fis-imp-lista{max-height:52vh;overflow:auto;padding:4px 10px}.fis-imp-lista .row{cursor:pointer}.fis-imp-fora{opacity:.55;cursor:default!important}
 .fis-hist{background:light-dark(#fff6e6,#3a3020);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;align-items:stretch;text-align:left}.fis-hist small{line-height:1.35}.fis-hist .pills{justify-content:flex-start}.fis-hist b{align-self:flex-start}
+/* Ficha de saúde pelo link (cliente, sem login) */
+.pg-ficha{padding-bottom:calc(env(safe-area-inset-bottom) + 40px)}
+.ficha-top{display:flex;gap:12px;align-items:center;margin:6px 0 16px}.ficha-top h1{margin:0;font-size:26px}.ficha-top .fis-ico{align-self:center}
+.ficha-msg{padding:16px;display:flex;flex-direction:column;gap:4px}.ficha-priv{display:flex;gap:5px;align-items:center;margin-top:8px}
+.fis-link-ficha{background:var(--campo);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}.fis-link-ficha .dois-btn{display:flex;gap:8px}.fis-link-ficha .dois-btn>*{flex:1}
