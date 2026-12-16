@@ -74,6 +74,22 @@ test('card da Gabi: ligar com a senha, repassar ao painel e restringir a uma pes
   assert.equal((await g('/fisio/painel/prices', 'PUT', { service: 'idosos', plan: 'avulso', price: '150' })).status, 200);
   assert.equal((await g('/fisio/painel/payments', 'POST', { packageId: 1, amount: '100', method: 'pix' })).status, 200);
   assert.equal(vistos.at(-1).url, '/api/admin/payments');
+  // Link da ficha de anamnese: criar passa pelo proxy logado
+  assert.equal((await g('/fisio/painel/clients/12991112222/form-link', 'POST', {})).status, 200);
+  assert.equal(vistos.at(-1).url, '/api/admin/clients/12991112222/form-link');
+  // A cliente abre e envia sem login; token estranho nem chega no painel
+  const tk = 'abcdefghijklmnopqrstuvwxyz012345';
+  const pub = await fetch(BASE + '/publico/anamnese/' + tk);
+  assert.equal(pub.status, 200); assert.equal(vistos.at(-1).url, '/api/admin/forms/' + tk);
+  const pubPost = await fetch(BASE + '/publico/anamnese/' + tk, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ anamnese: { queixa: 'joelho' } }) });
+  assert.equal(pubPost.status, 200); assert.deepEqual(JSON.parse(vistos.at(-1).corpo), { anamnese: { queixa: 'joelho' } });
+  const n = vistos.length;
+  assert.equal((await fetch(BASE + '/publico/anamnese/curto')).status, 404);
+  await fetch(BASE + '/publico/anamnese/' + tk + '/x');
+  assert.equal(vistos.length, n);
+  // Importar contatos da agenda passa
+  assert.equal((await g('/fisio/painel/clients/import', 'POST', { contacts: [] })).status, 200);
+  assert.equal(vistos.at(-1).url, '/api/admin/clients/import');
   // Horário apertado: o app recebe os detalhes para perguntar "marcar mesmo assim?"
   const ap = await g('/fisio/painel/bookings', 'POST', { slots: ['2026-12-12T08:00'] });
   assert.equal(ap.status, 409); assert.equal(ap.json.forcar, true); assert.equal(ap.json.conflito.name, 'Maria'); assert.equal(ap.json.erro, 'Fica apertado.');

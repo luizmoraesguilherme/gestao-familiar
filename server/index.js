@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
 import { db, migrar, RECURSOS, limpar, normalizar, gerarRecorrentes, backup } from './db.js';
-import { montarFisio, fisioInfo } from './fisio.js';
+import { montarFisio, montarFichaPublica, fisioInfo } from './fisio.js';
 
 const PROD = process.env.NODE_ENV === 'production';
 let SEGREDO = process.env.JWT_SECRET;
@@ -89,6 +89,9 @@ app.post('/api/auth/redefinir', limiteAuth, async (req, res) => {
 });
 
 app.post('/api/auth/sair', (req, res) => { res.clearCookie('sessao'); res.json({ ok: true }); });
+
+// Ficha de anamnese pelo link (cliente da Gabi, sem login)
+montarFichaPublica(app);
 
 // Tudo abaixo exige login
 app.use('/api', async (req, res, next) => {

@@ -79,6 +79,7 @@ export const MSG = {
     'Se já tiver feito, é só desconsiderar. Obrigada e até a próxima! 💚']),
   recibo: (n, v, metodo, oque, falta) => `Olá, ${primeiro(n)}! Recebi ${v}${COMO[metodo] ? ` ${COMO[metodo]}` : ''}, referente ${oque.replace(/^do /, 'ao ')}. ${falta ? `Fica faltando ${falta}.` : 'Está tudo pago.'} Obrigada! 😊\n${assinatura()}`,
   aniversario: (n) => `Feliz aniversário, ${primeiro(n)}! 🎉 Que seu novo ano venha com muita saúde, disposição e alegria. Um abraço carinhoso da ${nome()}.`,
+  ficha: (n, link) => `Olá, ${primeiro(n)}! Aqui é a ${nome()}. Para eu já chegar sabendo um pouco de você, pode preencher sua ficha de saúde neste link? Leva uns 5 minutinhos e não precisa criar conta:\n${link}\n(O link vale por 7 dias.) 😊`,
   saudade: (n) => `Olá, ${primeiro(n)}! Aqui é a ${nome()}. Faz um tempinho que a gente não se vê. Como você está? Se quiser retomar os atendimentos, tenho horários nesta semana. 😊`
 };
 export const oquePacote = p => `do seu pacote de ${p.sessions} sessões`;

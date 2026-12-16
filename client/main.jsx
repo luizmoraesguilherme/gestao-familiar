@@ -16,6 +16,7 @@ import Mais from './pages/Mais.jsx';
 import Carro from './pages/Carro.jsx';
 import Fisio from './pages/Fisio.jsx';
 import Treino from './pages/Treino.jsx';
+import FichaPublica from './pages/FichaPublica.jsx';
 import './style.css';
 
 const PAGINAS = { inicio: Inicio, financas: Financas, agenda: Agenda, compras: Compras, lugares: Lugares, tarefas: Tarefas, perfil: Perfil, objetivos: Objetivos, mais: Mais, carro: Carro, fisio: Fisio, treino: Treino };
@@ -36,5 +37,7 @@ function App() {
   </>;
 }
 
-createRoot(document.getElementById('root')).render(<Provider><App /></Provider>);
+// /anamnese/<token>: ficha que a cliente da Gabi abre pelo WhatsApp, sem login nem nada do app da família
+const ficha = location.pathname.match(/^\/anamnese\/([A-Za-z0-9_-]{20,64})\/?$/);
+createRoot(document.getElementById('root')).render(ficha ? <FichaPublica token={ficha[1]} /> : <Provider><App /></Provider>);
 if ('serviceWorker' in navigator && location.hostname !== 'localhost') navigator.serviceWorker.register('/sw.js').catch(() => {});

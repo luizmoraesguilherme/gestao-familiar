@@ -35,7 +35,7 @@ async function guardarSenha(senha) {
 // Rotas do painel que o app pode usar (o resto do painel continua só no site dela)
 const ROTAS = [
   ['GET', /^bookings$/], ['POST', /^bookings$/], ['PATCH', /^bookings\/\d+$/], ['GET', /^day-slots$/],
-  ['GET', /^clients$/], ['GET', /^clients\/\d+$/], ['PATCH', /^clients\/\d+$/], ['DELETE', /^clients\/\d+$/], ['DELETE', /^bookings\/\d+$/], ['DELETE', /^packages\/\d+$/],
+  ['GET', /^clients$/], ['POST', /^clients\/import$/], ['POST', /^clients\/\d+\/form-link$/], ['GET', /^clients\/\d+$/], ['PATCH', /^clients\/\d+$/], ['DELETE', /^clients\/\d+$/], ['DELETE', /^bookings\/\d+$/], ['DELETE', /^packages\/\d+$/],
   ['GET', /^packages$/], ['PATCH', /^packages\/\d+$/],
   ['GET', /^blocks$/], ['POST', /^blocks$/], ['DELETE', /^blocks\/\d{4}-\d{2}-\d{2}$/],
   ['GET', /^prices$/], ['PUT', /^prices$/],
@@ -85,6 +85,25 @@ async function chamar(metodo, caminho, query, corpo, tentou) {
 
 // Poucas tentativas de senha: 5 por hora por pessoa
 const limiteLigar = rateLimit({ windowMs: 3600e3, limit: 5, keyGenerator: req => 'u' + req.uid, standardHeaders: true, legacyHeaders: false, message: { erro: 'Muitas tentativas. Tente de novo daqui a uma hora.' } });
+
+// Ficha de anamnese que a cliente abre pelo link, sem login. Só estas duas chamadas passam, com o token do link.
+const limiteFicha = rateLimit({ windowMs: 15 * 60e3, limit: 40, standardHeaders: true, legacyHeaders: false, message: { erro: 'Muitas tentativas. Espere alguns minutos.' } });
+const TOKEN = /^[A-Za-z0-9_-]{20,64}$/;
+export function montarFichaPublica(app) {
+  app.all('/api/publico/anamnese/:token', limiteFicha, async (req, res) => {
+    if (!['GET', 'POST'].includes(req.method)) return res.status(405).json({ erro: 'Método não permitido.' });
+    if (!configurado() || !TOKEN.test(req.params.token)) return res.status(404).json({ erro: 'Link inválido.' });
+    try {
+      const corpo = req.method === 'POST' ? { anamnese: req.body?.anamnese } : undefined;
+      const { status, j } = await chamar(req.method, 'forms/' + req.params.token, '', corpo);
+      if (status >= 400) return res.status(status === 401 ? 502 : status).json({ erro: j.error || 'Não consegui abrir a ficha agora.' });
+      res.set('cache-control', 'no-store');
+      res.json(req.method === 'GET' ? { nome: j.firstName, profissional: j.profissional, validoAte: j.expiresAt } : { ok: true });
+    } catch (e) {
+      res.status(502).json({ erro: 'Não consegui abrir a ficha agora. Tente de novo em instantes.' });
+    }
+  });
+}
 
 export function montarFisio(app, { segredo }) {
   CHAVE = crypto.createHash('sha256').update('fisio-gabi:' + segredo).digest();
