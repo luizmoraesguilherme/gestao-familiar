@@ -1,6 +1,6 @@
 # Família Moraes
 
-App para o casal organizar a vida: finanças (contas, lançamentos, orçamento, metas), agenda e recados, lista de compras com "acabou", lugares para sair e tarefas da casa. Login com e-mail e senha; a segunda pessoa entra com o código de convite da família.
+App para o casal organizar a vida: finanças (contas, lançamentos, orçamento, metas), agenda e recados, lista de compras com "acabou", lugares para sair, tarefas da casa e viagens com rateio dos gastos. Login com e-mail e senha; a segunda pessoa entra com o código de convite da família.
 
 - Frontend: React + Vite (PWA, instalável no iPhone pelo Safari > Compartilhar > Adicionar à Tela de Início)
 - Backend: Node.js + Express, login com cookie httpOnly (JWT), senhas com bcrypt
@@ -26,3 +26,7 @@ App para o casal organizar a vida: finanças (contas, lançamentos, orçamento, 
 - Para ligar, alguém da família digita a senha do painel em Mais → Fisio da Gabi. O servidor confere entrando no painel e guarda a senha cifrada no banco (chave derivada do segredo do servidor). Se a senha do painel mudar, o app pede a nova.
 - Só passam as rotas de agenda, clientes, pacotes, folgas e preços (leitura); loja, produtos e fotos continuam só no painel do site.
 - O botão no topo da tela define quem vê: toda a família ou só algumas pessoas (ex.: só a Gabi). O card fica preso à primeira família que ligar; as outras nem enxergam que ele existe.
+
+## Viagens e link para os amigos
+- Cada viagem tem os gastos, quem pagou, entre quem divide e o acerto final (contas em centavos, em `client/pages/viagem-util.js`).
+- `/viagem/<token>` abre sem login e mostra só aquela viagem (`server/viagem.js`). O link vale até 60 dias depois da volta (180 dias depois de criado, se não houver data) e pode ser desligado no app. Cada celular só muda o que ele mesmo lançou.

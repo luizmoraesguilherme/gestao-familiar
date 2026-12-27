@@ -100,3 +100,55 @@ test('cardápio liga a compra à refeição e treino guarda tudo', async () => {
   assert.equal(outro.refeicoes.length + outro.treinos.length + outro.receitas.length, 0);
   assert.equal((await b(`/treinos/${t.treinos[0].id}`, 'PATCH', { duracao: 1 })).status, 404);
 });
+
+test('viagem com gastos fica na família e guarda quem pagou e a divisão', async () => {
+  const a = cliente(); await a('/auth/entrar', 'POST', { email: 'g@t.com', senha: '123456' });
+  const b = cliente(); await b('/auth/entrar', 'POST', { email: 'o@t.com', senha: '123456' });
+  const eu = (await a('/eu')).json.user.id;
+  const v = (await a('/viagens', 'POST', { nome: 'Ouro Preto', inicio: '2027-01-10', fim: '2027-01-12' })).json;
+  const g = (await a('/viagem_gastos', 'POST', { viagem_id: v.id, valor: 210.55, categoria: 'gasolina', data: '2027-01-10', pago_por: String(eu), divide_com: String(eu) })).json;
+  const t = (await a('/tudo')).json;
+  assert.equal(t.viagens[0].fim, '2027-01-12');
+  assert.deepEqual([t.viagem_gastos[0].valor, t.viagem_gastos[0].pago_por, t.viagem_gastos[0].divide_com, t.viagem_gastos[0].acerto], [210.55, String(eu), String(eu), false]);
+  assert.equal((await b('/tudo')).json.viagem_gastos.length, 0);
+  assert.equal((await b(`/viagem_gastos/${g.id}`, 'PATCH', { valor: 1 })).status, 404);
+});
+
+test('link da viagem: sem login, só aquela viagem, cada celular mexe só no que lançou', async () => {
+  const a = cliente(); const { user, familia } = (await a('/auth/entrar', 'POST', { email: 'g@t.com', senha: '123456' })).json;
+  const outra = cliente(); await outra('/auth/entrar', 'POST', { email: 'o@t.com', senha: '123456' });
+  const ano = new Date().getFullYear() + 1;
+  const v = (await a('/viagens', 'POST', { nome: 'Tiradentes', inicio: `${ano}-03-01` })).json, v2 = (await a('/viagens', 'POST', { nome: 'Secreta' })).json;
+  const gFam = (await a('/viagem_gastos', 'POST', { viagem_id: v.id, valor: 100, categoria: 'gasolina', data: `${ano}-03-01`, pago_por: String(user.id) })).json;
+  const gOutra = (await a('/viagem_gastos', 'POST', { viagem_id: v2.id, valor: 77, data: `${ano}-03-01`, pago_por: String(user.id) })).json;
+  assert.equal((await outra(`/viagens/${v.id}/link`, 'POST')).status, 404);
+  const { token } = (await a(`/viagens/${v.id}/link`, 'POST')).json;
+  assert.equal((await a(`/viagens/${v.id}/link`, 'POST')).json.token, token);
+  const pub = ap => async (rota, method = 'GET', b) => { const r = await fetch(`${BASE}/publico/viagem/${token}${rota}`, { method, headers: { 'content-type': 'application/json', 'x-aparelho': ap }, body: b && JSON.stringify(b) }); return { status: r.status, json: await r.json() }; };
+  const j = pub('aparelho-do-joao-1'), m = pub('aparelho-da-maria-1');
+
+  const ini = (await j('')).json;
+  assert.deepEqual(Object.keys(ini).sort(), ['convidados', 'familia', 'gastos', 'viagem']);
+  assert.deepEqual(ini.gastos.map(g => g.id), [gFam.id]);
+  const txt = JSON.stringify(ini); for (const s of ['@', 'household', familia.codigo, 'Secreta', 'lancamento', 'aparelho']) assert.ok(!txt.includes(s), s);
+
+  const joao = (await j('/pessoas', 'POST', { nome: 'João' })).json;
+  assert.equal((await m('/pessoas', 'POST', { nome: 'joão' })).status, 409);
+  const novo = { valor: 60, categoria: 'pedagio', data: `${ano}-03-01`, pago_por: 'c' + joao.id, anotado_por: 'c' + joao.id, viagem_id: v2.id, household_id: 999, acerto: true, lancamento_id: 1 };
+  const g = (await j('/gastos', 'POST', novo)).json;
+  assert.deepEqual([g.viagem_id, g.acerto, g.meu], [v.id, false, true]);
+  assert.equal((await m('')).json.gastos.find(x => x.id === g.id).meu, false);
+  assert.equal((await j('/gastos', 'POST', { ...novo, valor: -5 })).status, 400);
+  assert.equal((await j('/gastos', 'POST', { ...novo, pago_por: 'c9999' })).status, 400);
+  assert.equal((await m('/gastos/' + g.id, 'PATCH', novo)).status, 403);
+  assert.equal((await j('/gastos/' + gFam.id, 'DELETE')).status, 403);
+  assert.equal((await j('/gastos/' + gOutra.id, 'DELETE')).status, 404);
+  assert.equal((await j('/gastos/' + g.id, 'PATCH', { ...novo, valor: 65 })).json.valor, 65);
+  assert.equal((await a('/tudo')).json.viagem_gastos.find(x => x.id === g.id).valor, 65);
+  assert.equal((await fetch(`${BASE}/publico/viagem/${token}/tudo`)).status, 404);
+
+  await a(`/viagens/${v.id}/link`, 'DELETE');
+  assert.equal((await j('')).status, 404);
+  await a(`/viagens/${v.id}`, 'PATCH', { inicio: '2020-01-01' });
+  assert.equal((await a(`/viagens/${v.id}/link`, 'POST')).status, 400);
+});

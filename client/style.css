@@ -335,3 +335,12 @@ button.kpi{cursor:pointer}.kpi.on{background:color-mix(in srgb,var(--k) 11%,var(
 .sug svg{color:var(--com);flex:none}
 .cd-rec svg{color:var(--com)}
 .nw{white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+/* Viagens: rateio dos gastos */
+:root{--via:#d9480f}
+.fab-via{background:var(--via)}a.obj{color:inherit}
+.via-hero{background:var(--via);color:#fff;display:flex;flex-direction:column;gap:2px}.via-hero span{font-weight:800;font-size:13px}.via-hero b{font-family:Fredoka,sans-serif;font-weight:600;font-size:clamp(30px,9vw,40px);line-height:1.15}
+.via-acerto{display:flex;align-items:center;gap:8px}.via-acerto .grow{display:flex;flex-direction:column;margin-left:4px}.via-acerto .grow b{font-family:Fredoka,sans-serif;font-weight:600;font-size:22px;line-height:1.2}.via-acerto .via-ok{font-size:18px}
+.via-link{display:flex;width:100%;border:0;text-align:left}
+.via-pagou{display:flex;flex-direction:column;align-items:flex-end;line-height:1.25}
+.via-msg{text-align:center;padding:32px 18px;display:flex;flex-direction:column;gap:10px;align-items:center}
+.via-share p{margin:0 0 12px}.via-url{display:block;background:var(--campo);border-radius:12px;padding:10px 12px;font-size:13px;overflow-wrap:anywhere;margin-bottom:12px;user-select:all;-webkit-user-select:all}
