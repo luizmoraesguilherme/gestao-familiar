@@ -1,7 +1,7 @@
 // Rateio das viagens: quem pagou, a parte de cada um e o acerto
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { arrumarDatas, pessoasDa, rateio, sugestoesViagem, viagemDestaque } from '../client/pages/viagem-util.js';
+import { arrumarDatas, gruposDa, lado, pessoasDa, rateio, rateioDa, sugestoesViagem, viagemDestaque } from '../client/pages/viagem-util.js';
 
 const F = [{ id: 1, nome: 'Guilherme Moraes' }, { id: 2, nome: 'Gabi' }];
 const M = pessoasDa({ viagem_pessoas: [] }, { id: 1 }, F);
@@ -52,4 +52,17 @@ test('com amigos: todos dividem, a família pagando junto não cobra dos amigos 
   assert.deepEqual(rateio([{ valor: 90, pago_por: 'c2' }], P).acertos, [{ de: '1', para: 'c2', valor: 30 }, { de: '2', para: 'c2', valor: 30 }]);
   const r = rateio([{ valor: 90, pago_por: null }], P);
   assert.deepEqual(r.acertos, [{ de: 'c2', para: '1', valor: 15 }, { de: 'c2', para: '2', valor: 15 }]);
+});
+test('fechamento por casal: soma o saldo de cada casal e ignora dívida dentro dele', () => {
+  const v = { id: 9 }, t = { viagem_pessoas: [{ id: 2, viagem_id: 9, nome: 'Isa', casal_id: 2 }, { id: 3, viagem_id: 9, nome: 'Ge', casal_id: 2 }], viagem_gastos: [
+    { viagem_id: 9, valor: 400, pago_por: 'c3' }, { viagem_id: 9, valor: 100, pago_por: '2' }] };
+  const r = rateioDa(t, v, F);
+  assert.deepEqual(r.lados.map(l => [l.nome, l.pagou, l.parte]), [['Guilherme e Gabi', 100, 250], ['Isa e Ge', 400, 250]]);
+  assert.deepEqual(r.acertos, [{ de: '1', para: 'c2', valor: 150 }]);
+  assert.deepEqual([lado(r.lados, '1', '2').nome, lado(r.lados, '1', 'c2').nome, lado(r.lados, 'c2', '1').para], ['Vocês', 'Guilherme e Gabi', 'Isa e Ge']);
+  t.viagem_gastos.push({ viagem_id: 9, valor: 150, pago_por: '1', divide_com: 'c3', acerto: true });
+  assert.deepEqual(rateioDa(t, v, F).acertos, []);
+  assert.equal(rateioDa(t, { id: 9, por_pessoa: true }, F).lados.length, 4);
+  // Só os dois na viagem: continua mostrando quem deve a quem
+  assert.equal(gruposDa({ viagem_pessoas: [] }, v, F).length, 2);
 });

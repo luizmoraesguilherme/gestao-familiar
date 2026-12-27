@@ -15,6 +15,21 @@ export const corConvidado = id => COR_CAT[(Number(id) + 4) % COR_CAT.length];
 export const pessoasDa = (t, v, membros) => [...membros.map(m => ({ id: String(m.id), nome: m.nome.split(' ')[0], cor: m.cor })),
   ...t.viagem_pessoas.filter(p => p.viagem_id === v.id).map(p => ({ id: 'c' + p.id, nome: p.nome, cor: corConvidado(p.id), convidado: true }))];
 
+// Quem acerta junto. Com convidados, a família é um lado só e cada casal de convidados é outro; senão, cada pessoa por si
+export function gruposDa(t, v, membros) {
+  const ps = pessoasDa(t, v, membros), amigos = t.viagem_pessoas.filter(p => p.viagem_id === v.id);
+  if (v.por_pessoa || !amigos.length) return ps.map(p => ({ id: p.id, ids: [p.id], nome: p.nome }));
+  const casal = Object.fromEntries(amigos.map(p => ['c' + p.id, 'c' + (p.casal_id || p.id)])), gs = {};
+  for (const p of ps) (gs[p.convidado ? casal[p.id] : 'familia'] ||= []).push(p);
+  return Object.values(gs).map(l => ({ id: l[0].id, ids: l.map(p => p.id), nome: juntar(l.map(p => p.nome)) }));
+}
+export const juntar = nomes => nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes.at(-1) : nomes[0] || '';
+// "Você passa", "Vocês passam", "Ge e Isa passam" conforme quem está olhando
+export function lado(grupos, id, eu) {
+  const g = grupos.find(x => x.ids.includes(id)), varios = g?.ids.length > 1, meu = g?.ids.includes(eu);
+  return { nome: meu ? (varios ? 'Vocês' : 'Você') : g?.nome || 'Alguém', para: meu ? (varios ? 'vocês' : 'você') : g?.nome || 'alguém', passa: varios ? 'passam' : 'passa', passou: varios ? 'passaram' : 'passou' };
+}
+
 // Quem entra na divisão: divide_com vazio = todos da viagem
 export function participantes(g, pessoas) {
   const ids = String(g.divide_com ?? '').split(',').filter(Boolean), dentro = pessoas.map(m => m.id).filter(id => ids.includes(id));
@@ -26,12 +41,12 @@ function repartir(total, ids) {
   return ids.map((id, i) => [id, base + (i < sobra ? 1 : 0)]);
 }
 
-// Total, quanto cada um pagou, a parte de cada um e quem passa quanto para quem.
+// Total, quanto cada um pagou, a parte de cada um e que lado (casal ou pessoa) passa quanto para quem.
 // Um acerto é guardado como um gasto pago por quem devia, só para quem recebeu: mexe no saldo e não no total.
-export function rateio(gastos, membros) { // membros = pessoasDa(...)
+export function rateio(gastos, membros, grupos = membros.map(m => ({ id: m.id, ids: [m.id], nome: m.nome }))) { // membros = pessoasDa(...)
   const p = Object.fromEntries(membros.map(m => [m.id, { id: m.id, pagou: 0, parte: 0, saldo: 0 }]));
   const cats = {}; let total = 0;
-  if (!membros.length) return { total: 0, pessoas: [], acertos: [], porCat: [] };
+  if (!membros.length) return { total: 0, pessoas: [], lados: [], acertos: [], porCat: [] };
   const casa = membros.filter(m => !m.convidado).map(m => m.id);
   for (const g of gastos) {
     const v = cent(g.valor); if (v <= 0) continue;
@@ -40,8 +55,10 @@ export function rateio(gastos, membros) { // membros = pessoasDa(...)
     for (const [id, x] of partes) { p[id].saldo -= x; if (!g.acerto) p[id].parte += x; }
     if (!g.acerto) { total += v; const c = catViagem(g.categoria).id; cats[c] = (cats[c] || 0) + v; }
   }
-  const devem = Object.values(p).filter(x => x.saldo < 0).map(x => ({ id: x.id, v: -x.saldo })).sort((a, b) => b.v - a.v);
-  const recebem = Object.values(p).filter(x => x.saldo > 0).map(x => ({ id: x.id, v: x.saldo })).sort((a, b) => b.v - a.v);
+  // A divisão é por pessoa; o acerto soma o saldo de cada lado
+  const lados = grupos.map(g => { const s = k => g.ids.reduce((x, id) => x + (p[id]?.[k] || 0), 0); return { ...g, pagou: s('pagou'), parte: s('parte'), saldo: s('saldo') }; });
+  const devem = lados.filter(x => x.saldo < 0).map(x => ({ id: x.id, v: -x.saldo })).sort((a, b) => b.v - a.v);
+  const recebem = lados.filter(x => x.saldo > 0).map(x => ({ id: x.id, v: x.saldo })).sort((a, b) => b.v - a.v);
   const acertos = [];
   for (let i = 0, j = 0; i < devem.length && j < recebem.length;) {
     const v = Math.min(devem[i].v, recebem[j].v);
@@ -49,12 +66,12 @@ export function rateio(gastos, membros) { // membros = pessoasDa(...)
     if (!(devem[i].v -= v)) i++;
     if (!(recebem[j].v -= v)) j++;
   }
-  return { total: total / 100, acertos, porCat: Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([id, v]) => [id, v / 100]),
+  return { total: total / 100, acertos, lados: lados.map(l => ({ ...l, pagou: l.pagou / 100, parte: l.parte / 100, saldo: l.saldo / 100 })), porCat: Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([id, v]) => [id, v / 100]),
     pessoas: membros.map(m => ({ id: m.id, pagou: p[m.id].pagou / 100, parte: p[m.id].parte / 100, saldo: p[m.id].saldo / 100 })) };
 }
 
 export const gastosDa = (t, v) => t.viagem_gastos.filter(g => g.viagem_id === v.id);
-export const rateioDa = (t, v, membros) => rateio(gastosDa(t, v), pessoasDa(t, v, membros));
+export const rateioDa = (t, v, membros) => rateio(gastosDa(t, v), pessoasDa(t, v, membros), gruposDa(t, v, membros));
 export function periodo(v) {
   const f = s => dataBR(s).replace('.', '');
   return !v.inicio ? '' : v.fim && v.fim !== v.inicio ? `${f(v.inicio)} a ${f(v.fim)}` : f(v.inicio);

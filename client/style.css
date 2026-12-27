@@ -343,3 +343,4 @@ button.kpi{cursor:pointer}.kpi.on{background:color-mix(in srgb,var(--k) 11%,var(
 .via-msg{text-align:center;padding:32px 18px;display:flex;flex-direction:column;gap:10px;align-items:center}
 .via-share p{margin:0 0 12px}.via-url{display:block;background:var(--campo);border-radius:12px;padding:10px 12px;font-size:13px;overflow-wrap:anywhere;margin-bottom:12px;user-select:all;-webkit-user-select:all}
 .via-fechar{margin:22px 0 64px}.via-fechar p{margin:8px 0 0}.via-fechar .btn.leve{background:var(--card);box-shadow:var(--sombra)}
+.via-casal{display:flex;align-items:center;gap:10px}.via-pessoa{flex-wrap:wrap}.via-pessoa .pills{width:100%;padding-left:44px}

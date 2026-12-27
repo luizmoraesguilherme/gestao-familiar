@@ -36,7 +36,7 @@ async function abrir(req, res, next) {
 const aberta = (req, res, next) => req.v.fechada_em ? res.status(409).json({ erro: 'A conta desta viagem já foi fechada. Peça para reabrirem se faltou algum gasto.' }) : next();
 async function pessoas(req) {
   const familia = (await db('users').where({ household_id: req.v.household_id }).orderBy('id').select('id', 'nome', 'cor')).map(m => ({ ...m, nome: primeiro(m.nome) }));
-  const convidados = await db('viagem_pessoas').where(req.onde).orderBy('id').select('id', 'nome');
+  const convidados = await db('viagem_pessoas').where(req.onde).orderBy('id').select('id', 'nome', 'casal_id');
   return { familia, convidados, chaves: [...familia.map(m => String(m.id)), ...convidados.map(c => 'c' + c.id)] };
 }
 // Cada celular só mexe no que ele mesmo lançou, e só enquanto a família não ligou o gasto às Finanças
@@ -60,7 +60,7 @@ export function montarViagemPublica(app) {
   app.get(base, leitura, abrir, async (req, res) => {
     const { familia, convidados } = await pessoas(req);
     const gastos = (await db('viagem_gastos').where(req.onde).orderBy('id')).map(g => publico(req, normalizar('viagem_gastos', g)));
-    res.json({ viagem: { id: req.v.id, nome: req.v.nome, inicio: req.v.inicio, fim: req.v.fim, fechada_em: req.v.fechada_em }, familia, convidados, gastos });
+    res.json({ viagem: { id: req.v.id, nome: req.v.nome, inicio: req.v.inicio, fim: req.v.fim, fechada_em: req.v.fechada_em, por_pessoa: req.v.por_pessoa }, familia, convidados, gastos });
   });
   app.post(base + '/pessoas', escrita, abrir, aberta, async (req, res) => {
     const nome = String(req.body?.nome || '').trim().slice(0, 40);
