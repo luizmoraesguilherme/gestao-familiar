@@ -9,6 +9,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { db, migrar, RECURSOS, limpar, normalizar, gerarRecorrentes, backup } from './db.js';
 import { montarFisio, fisioInfo } from './fisio.js';
+import { migrarViagem, montarLinkViagem, montarViagemPublica } from './viagem.js';
 
 const PROD = process.env.NODE_ENV === 'production';
 let SEGREDO = process.env.JWT_SECRET;
@@ -42,6 +43,9 @@ async function perfil(uid) {
 }
 
 const limiteAuth = rateLimit({ windowMs: 15 * 60e3, limit: 30, standardHeaders: true, legacyHeaders: false, message: { erro: 'Muitas tentativas. Espere alguns minutos.' } });
+
+// Link da viagem para quem vai junto (sem login)
+montarViagemPublica(app);
 
 app.post('/api/auth/cadastro', limiteAuth, async (req, res) => {
   const nome = String(req.body.nome || '').trim().slice(0, 80);
@@ -125,6 +129,8 @@ app.post('/api/membros/:id/codigo-senha', async (req, res) => {
 
 montarFisio(app, { segredo: SEGREDO });
 
+montarLinkViagem(app);
+
 app.get('/api/tudo', async (req, res) => {
   await gerarRecorrentes(req.hh);
   const out = {};
@@ -162,5 +168,5 @@ app.get(/^(?!\/api).*/, (req, res) => {
 
 const porta = Number(process.env.PORT || 3000);
 const fazerBackup = () => backup().then(() => console.log('Backup feito')).catch(e => console.error('Backup falhou:', e.message));
-migrar().then(() => { fazerBackup(); setInterval(fazerBackup, 24 * 3600e3); }).then(() => app.listen(porta, () => console.log(`Família Moraes rodando na porta ${porta}`)))
+migrar().then(migrarViagem).then(() => { fazerBackup(); setInterval(fazerBackup, 24 * 3600e3); }).then(() => app.listen(porta, () => console.log(`Família Moraes rodando na porta ${porta}`)))
   .catch(e => { console.error('Falha ao preparar o banco:', e); process.exit(1); });

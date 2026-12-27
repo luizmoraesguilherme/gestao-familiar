@@ -43,7 +43,12 @@ export const RECURSOS = {
   // Treino: fichas da academia, cada treino feito e a meta de vezes por semana de cada um
   fichas:     { nome: 's', user_id: 'i', dias: 's', exercicios: 't' },
   treinos:    { data: 'd', user_id: 'i', tipo: 's', ficha_id: 'i', duracao: 'i', distancia: 'n', nota: 't' },
-  treino_metas: { user_id: 'i', por_semana: 'i' }
+  treino_metas: { user_id: 'i', por_semana: 'i' },
+  // Viagens: rateio dos gastos. cada pessoa é uma chave: "3" (alguém da família) ou "c7" (convidado, em viagem_pessoas).
+  // pago_por vazio = a família junta; divide_com = chaves separadas por vírgula (vazio = todos); acerto = dinheiro que um passou para o outro
+  viagens:    { nome: 's', inicio: 'd', fim: 'd', evento_id: 'i', meta_id: 'i' },
+  viagem_pessoas: { viagem_id: 'i', nome: 's' },
+  viagem_gastos: { viagem_id: 'i', valor: 'n', categoria: 's', descricao: 's', data: 'd', pago_por: 's', divide_com: 's', acerto: 'b', lancamento_id: 'i', anotado_por: 's', aparelho: 's' }
 };
 
 export async function migrar() {

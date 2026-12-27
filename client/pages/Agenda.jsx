@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, Pin, StickyNote, MapPin, Receipt } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Pin, StickyNote, MapPin, Receipt, Luggage } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { Abas, AvatarSe, Check2, Formulario, Sheet, Vazio } from '../ui.jsx';
+import { useRateio } from './Viagens.jsx';
 import { brl, dataBR, hoje, iso, nomeMes, pad, pd, somaMes, ym } from '../util.js';
+import { arrumarDatas } from './viagem-util.js';
 
 export const F_EV = [{ k: 'titulo', label: 'O quê', req: true, ph: 'Ex.: Jantar com os amigos, dentista' }, { k: 'data', label: 'Dia', tipo: 'date', req: true },
-  { k: 'hora', label: 'Hora (opcional)', tipo: 'time' }, { k: 'local', label: 'Onde', ph: 'Opcional' }, { k: 'user_id', label: 'De quem é', tipo: 'membro' }, { k: 'descricao', label: 'Detalhes', tipo: 'textarea' }];
+  { k: 'hora', label: 'Hora (opcional)', tipo: 'time' }, { k: 'local', label: 'Onde', ph: 'Opcional' }, { k: 'user_id', label: 'De quem é', tipo: 'membro' }, { k: 'descricao', label: 'Detalhes', tipo: 'textarea' },
+  { k: 'viagem', label: 'É uma viagem (abre os gastos para dividir)', tipo: 'bool', show: v => !v.temViagem }, { k: 'volta', label: 'Volta', tipo: 'date', show: v => v.viagem && !v.temViagem }];
 export const F_REC = [{ k: 'texto', label: 'Recado', tipo: 'textarea', req: true, ph: 'Ex.: senha do Wi-Fi da casa da sua mãe, renovar seguro do carro em março…' },
   { k: 'importante', label: 'Importante (aparece no início)', tipo: 'bool' }, { k: 'user_id', label: 'Para quem', tipo: 'membro' }];
+export const viagemDoEvento = (e, volta) => arrumarDatas({ nome: e.titulo, inicio: e.data, fim: volta || null });
 const SEM = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
 export default function Agenda() {
@@ -17,8 +21,11 @@ export default function Agenda() {
   const [mes, setMes] = useState(ym(new Date()));
   const [dia, setDia] = useState(hoje());
   const [form, setForm] = useState(null);
-  const fechar = () => setForm(null);
-  const salvar = (r, item) => d => { fechar(); item?.id ? editar(r, item.id, d) : criar(r, d); };
+  const fechar = () => setForm(null), rat = useRateio();
+  const salvar = (r, item) => async ({ viagem, volta, temViagem, ...d }) => {
+    fechar(); const novo = await (item?.id ? editar(r, item.id, d) : criar(r, d));
+    if (novo?.id && viagem) rat.abrirOuCriar('evento_id', novo, viagemDoEvento(novo, volta));
+  };
 
   const ini = pd(mes), offset = ini.getDay(), fim = new Date(ini.getFullYear(), ini.getMonth() + 1, 0).getDate();
   const celulas = [...Array(offset).fill(null), ...Array.from({ length: fim }, (_, i) => mes + '-' + pad(i + 1))];
@@ -57,7 +64,8 @@ export default function Agenda() {
     </>}
     <button className="fab fab-age" onClick={() => setForm(aba === 'agenda' ? { r: 'eventos', item: { data: dia } } : { r: 'lembretes', item: { importante: false } })} aria-label="Adicionar"><Plus size={30} /></button>
     <Sheet aberto={!!form} fechar={fechar} titulo={form?.r === 'eventos' ? 'Compromisso' : 'Recado'}>
-      {form && <Formulario campos={form.r === 'eventos' ? F_EV : F_REC} inicial={form.item} salvar={salvar(form.r, form.item)} apagar={form.item?.id ? () => { fechar(); remover(form.r, form.item); } : null} />}
+      {form?.r === 'eventos' && form.item.id && rat.de('evento_id', form.item.id) && <button className="btn leve grande" onClick={() => rat.abrirOuCriar('evento_id', form.item)}><Luggage size={18} /> Ver gastos da viagem</button>}
+      {form && <Formulario campos={form.r === 'eventos' ? F_EV : F_REC} inicial={form.r === 'eventos' ? { ...form.item, temViagem: !!(form.item.id && rat.de('evento_id', form.item.id)) } : form.item} salvar={salvar(form.r, form.item)} apagar={form.item?.id ? () => { fechar(); remover(form.r, form.item); } : null} />}
     </Sheet>
   </>;
 }

@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { HeartPulse, Car, Target, Wrench, Receipt, CalendarDays, Pin, ChevronRight, Plus, ShoppingBasket, CalendarPlus, StickyNote, Wallet, Sparkles, Dumbbell, CookingPot } from 'lucide-react';
+import { HeartPulse, Car, Target, Wrench, Receipt, CalendarDays, Pin, ChevronRight, Plus, ShoppingBasket, CalendarPlus, StickyNote, Wallet, Sparkles, Dumbbell, CookingPot, Luggage } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { Avatar, Barra, Check2, Formulario, Sheet } from '../ui.jsx';
 import { brl, dataBR, dias, hoje, saudacao, tarefaStatus, manutStatus, prio, progressoObj } from '../util.js';
 import { useResumoFisio } from './Fisio.jsx';
 import { primeiro } from './fisio-util.js';
 import { F_LANC, avisoDuplicado } from './Financas.jsx';
-import { F_EV, F_REC } from './Agenda.jsx';
+import { F_EV, F_REC, viagemDoEvento } from './Agenda.jsx';
+import { useRateio } from './Viagens.jsx';
+import { pessoasDa, viagemDestaque } from './viagem-util.js';
 import { AddCompra, Acabou } from './Compras.jsx';
 import { resumoCardapio } from './Cardapio.jsx';
 import { nomeTipo } from './cozinha.js';
@@ -38,6 +40,8 @@ export default function Inicio() {
 
   const pagar = c => { editar('contas', c.id, { pago: true }); avisar(`${c.descricao}: paga!`, () => editar('contas', c.id, { pago: false })); };
   const salvarGasto = async d => { fechar(); const aviso = avisoDuplicado(t, d); if (await criar('lancamentos', d)) avisar(aviso || (d.tipo === 'receita' ? 'Entrada anotada.' : 'Gasto anotado.')); };
+  const rat = useRateio();
+  const salvarEvento = async ({ viagem, volta, ...d }) => { fechar(); const e = await criar('eventos', d); if (!e?.id) return; avisar('Está na agenda!'); if (viagem) rat.abrirOuCriar('evento_id', e, viagemDoEvento(e, volta)); };
   const salvarEm = (r, msg) => async d => { fechar(); if (await criar(r, d)) avisar(msg); };
 
   // Tudo que tem data nos próximos 7 dias, numa linha do tempo só
@@ -50,8 +54,11 @@ export default function Inicio() {
     ...t.eventos.filter(e => e.data && dias(e.data) >= 0 && dias(e.data) <= 7).map(e => ({ d: e.data, ico: CalendarDays, cor: 'var(--age)', t: e.titulo, s: [e.hora || 'Dia todo', e.local].filter(Boolean).join(' · '), href: '#/agenda' }))
   ].sort((a, b) => a.d.localeCompare(b.d)).slice(0, 7);
 
-  // O que pede atenção hoje: recados importantes, cardápio do dia, treino da semana, a pendência mais urgente, a rotina e o objetivo mais próximo
+  const vg = viagemDestaque(t, perfil.membros, h), va = vg?.r.acertos[0], nm = id => id === String(perfil.user.id) ? 'você' : pessoasDa(t, vg.v, perfil.membros).find(p => p.id === id)?.nome;
+  // O que pede atenção hoje: viagem em andamento ou sem acerto, recados importantes, cardápio do dia, treino da semana, a pendência mais urgente, a rotina e o objetivo mais próximo
   const olho = [
+    vg && { k: 'vg', href: '#/viagens/' + vg.v.id, ico: Luggage, cor: 'var(--via)', t: vg.agora ? `Gastos: ${vg.v.nome}` : `Acertar: ${vg.v.nome}`,
+      s: vg.r.acertos.length > 1 ? `${brl(vg.r.total)} no total · ${vg.r.acertos.length} acertos a fazer` : va ? `${nm(va.de).replace('você', 'Você')} passa ${brl(va.valor)} para ${nm(va.para)}` : vg.r.total ? `${brl(vg.r.total)} até agora` : 'Toque para anotar o primeiro gasto' },
     ...recados.map(l => ({ k: 'r' + l.id, href: '#/agenda/recados', ico: Pin, cor: 'var(--erro)', t: l.texto, s: 'Recado importante', m: membro(l.user_id) })),
     cd.hojeR.length > 0 && { k: 'ca', href: '#/compras/cardapio', ico: CookingPot, cor: 'var(--com)', t: cd.hojeR.map(r => `${nomeTipo(r.tipo)}: ${r.titulo}`).join(' · '),
       s: 'Cardápio de hoje' + (cd.falta ? ` · ${cd.falta} ite${cd.falta > 1 ? 'ns' : 'm'} ainda na lista` : ''), m: membro(cd.hojeR.find(r => r.user_id)?.user_id) },
@@ -98,7 +105,7 @@ export default function Inicio() {
     <Sheet aberto={!!novo} fechar={fechar} titulo={TITULO[novo] || ''}>
       {novo === 'gasto' && <Formulario campos={F_LANC} inicial={{ tipo: 'despesa', data: h, categoria: 'Mercado' }} salvar={salvarGasto} textoSalvar="Anotar" />}
       {novo === 'compra' && <><AddCompra rapido /><Acabou /></>}
-      {novo === 'evento' && <Formulario campos={F_EV} inicial={{ data: h }} salvar={salvarEm('eventos', 'Está na agenda!')} />}
+      {novo === 'evento' && <Formulario campos={F_EV} inicial={{ data: h }} salvar={salvarEvento} />}
       {novo === 'recado' && <Formulario campos={F_REC} inicial={{ importante: true }} salvar={salvarEm('lembretes', 'Recado no mural.')} />}
     </Sheet>
   </>;

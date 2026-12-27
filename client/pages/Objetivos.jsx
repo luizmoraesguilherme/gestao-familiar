@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Plus, Target, PiggyBank, Trash2, Trophy, Pencil, CalendarClock, Sparkles } from 'lucide-react';
+import { ArrowLeft, Plus, Target, PiggyBank, Trash2, Trophy, Pencil, CalendarClock, Sparkles, Luggage, ChevronRight } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { Abas, Avatar, Barra, Check2, Formulario, Sheet, Vazio } from '../ui.jsx';
+import { useRateio } from './Viagens.jsx';
 import { brl, brlCurto, CAT_OBJ, catObj, dataBR, hoje, mesesAte, progressoObj } from '../util.js';
 
 const F_OBJ = [{ k: 'nome', label: 'Objetivo', req: true, ph: 'Ex.: Viajar para a Bahia em julho' },
@@ -57,6 +58,7 @@ export default function Objetivos() {
 function Detalhe({ o, voltar }) {
   const { t, criar, editar, remover, membro, avisar } = useApp();
   const [nova, setNova] = useState(''); const [editarObj, setEditarObj] = useState(false); const [aporte, setAporte] = useState(false); const [etapa, setEtapa] = useState(null);
+  const rat = useRateio();
   const { p, es, feitas } = progressoObj(o, t.etapas), c = catObj(o.categoria), m = mesesAte(o.prazo);
   const ordenadas = [...es].sort((a, b) => a.feito - b.feito || (a.ordem || 0) - (b.ordem || 0) || String(a.id).localeCompare(String(b.id)));
   const falta = Math.max(0, (o.alvo || 0) - (o.atual || 0)), porMes = m ? falta / m : falta;
@@ -75,6 +77,8 @@ function Detalhe({ o, voltar }) {
         {o.prazo && <p className="mute" style={{ margin: '2px 0' }}>Até {dataBR(o.prazo, { day: 'numeric', month: 'long', year: 'numeric' })}{m != null ? ` · faltam ${m} ${m === 1 ? 'mês' : 'meses'}` : ''}</p>}
         {o.descricao && <p style={{ margin: '6px 0 0' }}>{o.descricao}</p>}</div>
     </div>
+    {o.categoria === 'viagem' && <button className="card row-in via-link" onClick={() => rat.abrirOuCriar('meta_id', o, { nome: o.nome })}><span className="ico-b" style={{ background: 'var(--via)' }}><Luggage size={17} color="#fff" /></span>
+      <span className="grow"><b className="t">Gastos da viagem</b><small className="mute">Quem pagou o quê e quanto acertar</small></span><ChevronRight size={18} className="mute" /></button>}
     {o.alvo > 0 && <><h2><PiggyBank size={20} /> Dinheiro</h2><div className="card">
       <div className="meta-n"><b>{brl(o.atual)}</b><span className="mute">de {brl(o.alvo)}</span></div><Barra p={(o.atual / o.alvo) * 100} cor="var(--fin)" />
       <div className="meta-r"><span className="mute">{falta > 0 ? `${m ? `Guardando ${brlCurto(porMes)} por mês vocês chegam lá` : `Faltam ${brlCurto(falta)}`}` : 'Valor alcançado!'}</span>
