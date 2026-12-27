@@ -147,6 +147,14 @@ test('link da viagem: sem login, só aquela viagem, cada celular mexe só no que
   assert.equal((await a('/tudo')).json.viagem_gastos.find(x => x.id === g.id).valor, 65);
   assert.equal((await fetch(`${BASE}/publico/viagem/${token}/tudo`)).status, 404);
 
+  await a(`/viagens/${v.id}`, 'PATCH', { fechada_em: `${ano}-03-05` });
+  assert.equal((await j('/gastos', 'POST', novo)).status, 409);
+  assert.equal((await j('/gastos/' + g.id, 'DELETE')).status, 409);
+  assert.equal((await j('/pessoas', 'POST', { nome: 'Atrasado' })).status, 409);
+  assert.equal((await j('')).json.viagem.fechada_em, `${ano}-03-05`);
+  await a(`/viagens/${v.id}`, 'PATCH', { fechada_em: null });
+  assert.equal((await j('/gastos/' + g.id, 'DELETE')).status, 200);
+
   await a(`/viagens/${v.id}/link`, 'DELETE');
   assert.equal((await j('')).status, 404);
   await a(`/viagens/${v.id}`, 'PATCH', { inicio: '2020-01-01' });

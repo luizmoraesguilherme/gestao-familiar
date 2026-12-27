@@ -36,6 +36,10 @@ test('destaque do Início: em andamento primeiro, depois a que falta acertar', (
   assert.equal(viagemDestaque(t, F, '2026-12-21').v.id, 2);
   assert.equal(viagemDestaque(t, F, '2026-12-30').v.id, 1);
   assert.equal(viagemDestaque(t, F, '2026-11-30'), null);
+  t.viagens[0].fechada_em = '2026-12-04';
+  assert.equal(viagemDestaque(t, F, '2026-12-30').v.id, 1);
+  t.viagem_gastos.push({ viagem_id: 1, valor: 5, pago_por: '2', divide_com: '1', acerto: true });
+  assert.equal(viagemDestaque(t, F, '2026-12-30'), null);
 });
 test('datas trocadas e sugestões sem repetir', () => {
   assert.deepEqual(arrumarDatas({ inicio: '2026-12-10', fim: '2026-12-08' }), { inicio: '2026-12-08', fim: '2026-12-10' });
