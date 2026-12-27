@@ -32,6 +32,8 @@ async function abrir(req, res, next) {
   const ap = String(req.get('x-aparelho') || ''); req.aparelho = APARELHO.test(ap) ? hash(ap) : null;
   next();
 }
+// Conta fechada: ninguém de fora entra nem mexe em gasto, senão o acerto combinado mudaria
+const aberta = (req, res, next) => req.v.fechada_em ? res.status(409).json({ erro: 'A conta desta viagem já foi fechada. Peça para reabrirem se faltou algum gasto.' }) : next();
 async function pessoas(req) {
   const familia = (await db('users').where({ household_id: req.v.household_id }).orderBy('id').select('id', 'nome', 'cor')).map(m => ({ ...m, nome: primeiro(m.nome) }));
   const convidados = await db('viagem_pessoas').where(req.onde).orderBy('id').select('id', 'nome');
@@ -58,9 +60,9 @@ export function montarViagemPublica(app) {
   app.get(base, leitura, abrir, async (req, res) => {
     const { familia, convidados } = await pessoas(req);
     const gastos = (await db('viagem_gastos').where(req.onde).orderBy('id')).map(g => publico(req, normalizar('viagem_gastos', g)));
-    res.json({ viagem: { id: req.v.id, nome: req.v.nome, inicio: req.v.inicio, fim: req.v.fim }, familia, convidados, gastos });
+    res.json({ viagem: { id: req.v.id, nome: req.v.nome, inicio: req.v.inicio, fim: req.v.fim, fechada_em: req.v.fechada_em }, familia, convidados, gastos });
   });
-  app.post(base + '/pessoas', escrita, abrir, async (req, res) => {
+  app.post(base + '/pessoas', escrita, abrir, aberta, async (req, res) => {
     const nome = String(req.body?.nome || '').trim().slice(0, 40);
     if (!nome) return res.status(400).json({ erro: 'Escreva seu nome.' });
     const { familia, convidados } = await pessoas(req);
@@ -69,7 +71,7 @@ export function montarViagemPublica(app) {
     const [id] = await db('viagem_pessoas').insert({ ...req.onde, nome });
     res.json({ id: typeof id === 'object' ? id.id : id, nome });
   });
-  app.post(base + '/gastos', escrita, abrir, async (req, res) => {
+  app.post(base + '/gastos', escrita, abrir, aberta, async (req, res) => {
     if (!req.aparelho) return res.status(400).json({ erro: 'Recarregue a página e tente de novo.' });
     const { d, erro } = await dadosDoGasto(req);
     if (erro) return res.status(400).json({ erro });
@@ -84,13 +86,13 @@ export function montarViagemPublica(app) {
     if (!dele(req, normalizar('viagem_gastos', g))) return res.status(403).json({ erro: 'Só quem lançou esse gasto pode mudar.' });
     next();
   };
-  app.patch(base + '/gastos/:id', escrita, abrir, meu, async (req, res) => {
+  app.patch(base + '/gastos/:id', escrita, abrir, aberta, meu, async (req, res) => {
     const { d, erro } = await dadosDoGasto(req);
     if (erro) return res.status(400).json({ erro });
     await db('viagem_gastos').where({ ...req.onde, id: req.params.id }).update({ ...d, updated_at: db.fn.now() });
     res.json(publico(req, normalizar('viagem_gastos', await db('viagem_gastos').where({ id: req.params.id }).first())));
   });
-  app.delete(base + '/gastos/:id', escrita, abrir, meu, async (req, res) => {
+  app.delete(base + '/gastos/:id', escrita, abrir, aberta, meu, async (req, res) => {
     await db('viagem_gastos').where({ ...req.onde, id: req.params.id }).del();
     res.json({ ok: true });
   });

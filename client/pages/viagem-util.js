@@ -62,10 +62,10 @@ export function periodo(v) {
 // Datas trocadas (volta antes da ida) são invertidas em vez de dar erro
 export const arrumarDatas = d => d.inicio && d.fim && d.fim < d.inicio ? { ...d, inicio: d.fim, fim: d.inicio } : d;
 
-// Viagem para mostrar no Início: a que está acontecendo ou, depois da volta, a que ainda tem acerto a fazer
+// Viagem para mostrar no Início: a que está acontecendo ou, depois da volta, a que falta fechar ou acertar
 export function viagemDestaque(t, membros, h = hoje()) {
   const L = t.viagens.filter(v => v.inicio && v.inicio <= h).map(v => ({ v, agora: (v.fim || v.inicio) >= h, r: rateioDa(t, v, membros) }));
-  return L.find(x => x.agora) || L.filter(x => x.r.acertos.length).sort((a, b) => b.v.inicio.localeCompare(a.v.inicio))[0] || null;
+  return L.find(x => x.agora) || L.filter(x => x.v.fechada_em ? x.r.acertos.length : x.r.total > 0).sort((a, b) => b.v.inicio.localeCompare(a.v.inicio))[0] || null;
 }
 // O que já está no app e parece viagem, para criar o rateio com um toque
 export function sugestoesViagem(t) {

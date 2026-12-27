@@ -57,8 +57,8 @@ export default function Inicio() {
   const vg = viagemDestaque(t, perfil.membros, h), va = vg?.r.acertos[0], nm = id => id === String(perfil.user.id) ? 'você' : pessoasDa(t, vg.v, perfil.membros).find(p => p.id === id)?.nome;
   // O que pede atenção hoje: viagem em andamento ou sem acerto, recados importantes, cardápio do dia, treino da semana, a pendência mais urgente, a rotina e o objetivo mais próximo
   const olho = [
-    vg && { k: 'vg', href: '#/viagens/' + vg.v.id, ico: Luggage, cor: 'var(--via)', t: vg.agora ? `Gastos: ${vg.v.nome}` : `Acertar: ${vg.v.nome}`,
-      s: vg.r.acertos.length > 1 ? `${brl(vg.r.total)} no total · ${vg.r.acertos.length} acertos a fazer` : va ? `${nm(va.de).replace('você', 'Você')} passa ${brl(va.valor)} para ${nm(va.para)}` : vg.r.total ? `${brl(vg.r.total)} até agora` : 'Toque para anotar o primeiro gasto' },
+    vg && { k: 'vg', href: '#/viagens/' + vg.v.id, ico: Luggage, cor: 'var(--via)', t: vg.v.fechada_em ? `Acertar: ${vg.v.nome}` : vg.agora ? `Gastos: ${vg.v.nome}` : `Fechar a conta: ${vg.v.nome}`,
+      s: !vg.v.fechada_em ? (vg.r.total ? `${brl(vg.r.total)} até agora` : 'Toque para anotar o primeiro gasto') : vg.r.acertos.length > 1 ? `${brl(vg.r.total)} no total · ${vg.r.acertos.length} acertos a fazer` : va ? `${nm(va.de).replace('você', 'Você')} passa ${brl(va.valor)} para ${nm(va.para)}` : 'Conta fechada, tudo acertado' },
     ...recados.map(l => ({ k: 'r' + l.id, href: '#/agenda/recados', ico: Pin, cor: 'var(--erro)', t: l.texto, s: 'Recado importante', m: membro(l.user_id) })),
     cd.hojeR.length > 0 && { k: 'ca', href: '#/compras/cardapio', ico: CookingPot, cor: 'var(--com)', t: cd.hojeR.map(r => `${nomeTipo(r.tipo)}: ${r.titulo}`).join(' · '),
       s: 'Cardápio de hoje' + (cd.falta ? ` · ${cd.falta} ite${cd.falta > 1 ? 'ns' : 'm'} ainda na lista` : ''), m: membro(cd.hojeR.find(r => r.user_id)?.user_id) },
