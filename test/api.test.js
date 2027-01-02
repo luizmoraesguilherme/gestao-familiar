@@ -160,3 +160,34 @@ test('link da viagem: sem login, só aquela viagem, cada celular mexe só no que
   await a(`/viagens/${v.id}`, 'PATCH', { inicio: '2020-01-01' });
   assert.equal((await a(`/viagens/${v.id}/link`, 'POST')).status, 400);
 });
+
+test('hábitos são pessoais: um check-in por dia, e ninguém vê nem mexe no do outro', async () => {
+  const a = cliente(), b = cliente();
+  const ra = await a('/auth/cadastro', 'POST', { nome: 'Leo', email: 'hab1@t.com', senha: '123456' });
+  const rb = await b('/auth/cadastro', 'POST', { nome: 'Bia', email: 'hab2@t.com', senha: '123456', codigo: ra.json.familia.codigo });
+  const A = ra.json.user.id, B = rb.json.user.id, data = '2027-01-02';
+  const h = (await a('/habitos', 'POST', { nome: 'Cigarro', tipo: 'reduzir', limite: 0, user_id: B })).json;
+  assert.equal(h.user_id, A); assert.equal(h.limite, 0);
+  const url = `/habitos/${h.id}/marca`, tudo = async c => (await c('/tudo')).json;
+  for (const qtd of [1, 2, 3]) assert.equal((await a(url, 'POST', { data, qtd })).status, 200);
+  assert.deepEqual((await tudo(a)).habito_marcas.map(x => [x.qtd, x.data, x.user_id]), [[3, data, A]]);
+  const deB = await tudo(b);
+  assert.deepEqual([deB.habitos, deB.habito_marcas], [[], []]);
+  assert.equal((await b(url, 'POST', { data, qtd: 1 })).status, 404);
+  assert.equal((await b(`/habitos/${h.id}`, 'PATCH', { nome: 'x' })).status, 404);
+  await b(`/habitos/${h.id}`, 'DELETE');
+  const marca = (await tudo(a)).habito_marcas[0];
+  assert.equal((await b(`/habito_marcas/${marca.id}`, 'PATCH', { qtd: 9 })).status, 404);
+  assert.equal((await b('/habito_marcas', 'POST', { habito_id: h.id, user_id: A, data, qtd: 9 })).status, 404);
+  assert.equal((await a(`/habitos/${h.id}`, 'PATCH', { nome: 'Fumar', user_id: B })).json.user_id, A);
+  assert.equal((await tudo(a)).habito_marcas.length, 1);
+  assert.equal((await a(url, 'POST', { data: 'x', qtd: 1 })).status, 400);
+  await a(url, 'POST', { data, qtd: 0 });
+  assert.equal((await tudo(a)).habito_marcas[0].qtd, 0);
+  await a(url, 'POST', { data, qtd: null });
+  assert.equal((await tudo(a)).habito_marcas.length, 0);
+  await a(url, 'POST', { data, qtd: 1 });
+  await a(`/habitos/${h.id}`, 'DELETE');
+  const fim = await tudo(a);
+  assert.deepEqual([fim.habitos, fim.habito_marcas], [[], []]);
+});

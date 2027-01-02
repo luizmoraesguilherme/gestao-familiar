@@ -131,29 +131,49 @@ montarFisio(app, { segredo: SEGREDO });
 
 montarLinkViagem(app);
 
+// Hábitos são pessoais: cada um só vê e mexe nos seus. O resto do app é da família toda
+const PESSOAIS = new Set(['habitos', 'habito_marcas']);
+const dono = (req, r) => ({ household_id: req.hh, ...(PESSOAIS.has(r) && { user_id: req.uid }) });
+
 app.get('/api/tudo', async (req, res) => {
   await gerarRecorrentes(req.hh);
   const out = {};
-  for (const r of Object.keys(RECURSOS)) out[r] = (await db(r).where({ household_id: req.hh }).orderBy('id')).map(l => normalizar(r, l));
+  for (const r of Object.keys(RECURSOS)) out[r] = (await db(r).where(dono(req, r)).orderBy('id')).map(l => normalizar(r, l));
   res.json(out);
 });
 
-const recurso = (req, res, next) => RECURSOS[req.params.r] ? next() : res.status(404).json({ erro: 'Área desconhecida.' });
+// Check-in de um hábito: grava a quantidade do dia de quem está logado (null tira o check-in)
+app.post('/api/habitos/:id/marca', async (req, res) => {
+  const { data, qtd } = limpar('habito_marcas', { data: req.body.data, qtd: req.body.qtd });
+  if (!data || (qtd != null && qtd < 0)) return res.status(400).json({ erro: 'Dia ou quantidade inválida.' });
+  const h = await db('habitos').where({ id: req.params.id, ...dono(req, 'habitos') }).first();
+  if (!h) return res.status(404).json({ erro: 'Hábito não encontrado.' });
+  const chave = { household_id: req.hh, habito_id: h.id, user_id: req.uid, data };
+  await db.transaction(async trx => {
+    await trx('habito_marcas').where(chave).del();
+    if (qtd != null) await trx('habito_marcas').insert({ ...chave, qtd, created_by: req.uid });
+  });
+  res.json({ ok: true });
+});
+
+// As marcas dos hábitos só entram pela rota de check-in acima
+const recurso = (req, res, next) => RECURSOS[req.params.r] && req.params.r !== 'habito_marcas' ? next() : res.status(404).json({ erro: 'Área desconhecida.' });
 
 app.post('/api/:r', recurso, async (req, res) => {
   const r = req.params.r, dados = limpar(r, req.body);
-  const [id] = await db(r).insert({ ...dados, household_id: req.hh, created_by: req.uid });
+  const [id] = await db(r).insert({ ...dados, ...dono(req, r), created_by: req.uid });
   const novo = await db(r).where({ id: typeof id === 'object' ? id.id : id }).first();
   res.json(normalizar(r, novo));
 });
 app.patch('/api/:r/:id', recurso, async (req, res) => {
   const r = req.params.r, dados = limpar(r, req.body);
-  const n = await db(r).where({ id: req.params.id, household_id: req.hh }).update({ ...dados, updated_at: db.fn.now() });
+  const n = await db(r).where({ id: req.params.id, ...dono(req, r) }).update({ ...dados, ...dono(req, r), updated_at: db.fn.now() });
   if (!n) return res.status(404).json({ erro: 'Não encontrado.' });
   res.json(normalizar(r, await db(r).where({ id: req.params.id }).first()));
 });
 app.delete('/api/:r/:id', recurso, async (req, res) => {
-  await db(req.params.r).where({ id: req.params.id, household_id: req.hh }).del();
+  const n = await db(req.params.r).where({ id: req.params.id, ...dono(req, req.params.r) }).del();
+  if (n && req.params.r === 'habitos') await db('habito_marcas').where({ habito_id: req.params.id, household_id: req.hh }).del();
   res.json({ ok: true });
 });
 
