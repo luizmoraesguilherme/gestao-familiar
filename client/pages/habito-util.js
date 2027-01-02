@@ -56,7 +56,6 @@ export function textoHab(h, r) {
 }
 // Média dos últimos 7 dias comparada com os 7 anteriores
 export const textoMedia = r => r.media == null ? '' : `Média ${dec(r.media)} por dia${r.antes != null ? ` · antes ${dec(r.antes)}` : ''}`;
-export const habitosDe = (t, uid) => t.habitos.filter(h => h.user_id == null || h.user_id === uid);
-export const placarHoje = (t, uid, hj = hoje()) => { const l = habitosDe(t, uid).map(h => [h, resumoHab(t, h, uid, hj)]); return { lista: l, total: l.length, feitos: l.filter(([, r]) => r.marcado).length }; };
+export const placarHoje = (t, uid, hj = hoje()) => { const l = t.habitos.map(h => [h, resumoHab(t, h, uid, hj)]); return { lista: l, total: l.length, feitos: l.filter(([, r]) => r.marcado).length }; };
 // Um toque no contador para baixo: de 1 volta para "sem check-in" (0 só quando a pessoa diz "nenhum hoje")
 export const menos = q => q > 1 ? q - 1 : null;

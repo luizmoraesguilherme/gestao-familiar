@@ -4,7 +4,7 @@ import { useApp } from '../store.jsx';
 import { Avatar, Check2, Formulario, Kpis, Sheet, Vazio } from '../ui.jsx';
 import { DIAS_CURTOS, dataBR, hoje, nomeMes, pad, pd, semana, somaMes, ym } from '../util.js';
 import { TIPOS_TREINO } from './treino-util.js';
-import { conta, cumpriu, dec, habitosDe, media, menos, placarHoje, reduz, resumoHab, textoHab, textoMedia, textoSeq, treinosDoDia, vezesDia } from './habito-util.js';
+import { conta, cumpriu, dec, media, menos, placarHoje, reduz, resumoHab, textoHab, textoMedia, textoSeq, treinosDoDia, vezesDia } from './habito-util.js';
 
 const ICONES = { treino: [Dumbbell, '#e8590c', 'Exercício'], corrida: [Footprints, '#4a7dff', 'Caminhada ou corrida'], cigarro: [Cigarette, '#6b7280', 'Cigarro'], agua: [GlassWater, '#1590b8', 'Água'],
   leitura: [BookOpen, '#9b5cff', 'Leitura'], remedio: [Pill, '#e5484d', 'Remédio'], sono: [Moon, '#4c5bd4', 'Sono'], comida: [Apple, '#2b8a3e', 'Alimentação'], calma: [Flower2, '#d6409f', 'Bem-estar'],
@@ -23,13 +23,12 @@ const CAMPOS = [
   { k: 'vezes', label: 'Quantas vezes no dia', tipo: 'number', ph: '1', show: v => v.tipo === 'fazer' && !(v.treino && ['treino', 'corrida'].includes(v.icone)) },
   { k: 'meta', label: 'Meta', tipo: 'select', opts: [['contar', 'Só contar'], ['max', 'Limite por dia'], ['zero', 'Parar de vez']], show: v => v.tipo === 'reduzir' },
   { k: 'limite', label: 'No máximo quantas vezes por dia', tipo: 'number', ph: 'Ex.: 5', show: v => v.tipo === 'reduzir' && v.meta === 'max' },
-  { k: 'icone', label: 'Ícone', tipo: 'select', opts: Object.entries(ICONES).map(([k, [I, , n]]) => [k, <I size={20} role="img" aria-label={n} />]) },
-  { k: 'user_id', label: 'De quem é (em "Os dois", cada um faz o seu check-in)', tipo: 'membro' }
+  { k: 'icone', label: 'Ícone', tipo: 'select', opts: Object.entries(ICONES).map(([k, [I, , n]]) => [k, <I size={20} role="img" aria-label={n} />]) }
 ];
 const paraForm = h => ({ ...h, dias: h.dias || 7, vezes: h.vezes || 1, treino: h.treino || '', meta: h.limite == null ? 'contar' : h.limite === 0 ? 'zero' : 'max', limite: h.limite || '' });
 const doForm = ({ meta, ...d }) => {
   const r = d.tipo === 'reduzir', treino = !r && ['treino', 'corrida'].includes(d.icone) && d.treino ? d.treino : null;
-  return { nome: d.nome.trim(), tipo: d.tipo, icone: d.icone, user_id: d.user_id ?? null, treino, dias: r ? null : d.dias, vezes: r || treino ? 1 : Math.max(1, d.vezes || 1),
+  return { nome: d.nome.trim(), tipo: d.tipo, icone: d.icone, treino, dias: r ? null : d.dias, vezes: r || treino ? 1 : Math.max(1, d.vezes || 1),
     limite: !r || meta === 'contar' ? null : meta === 'zero' ? 0 : d.limite > 0 ? d.limite : null };
 };
 export const IconeHab = ({ h, size = 40 }) => { const [I, cor] = icone(h.icone); return <span className="hab-ico" style={{ background: cor, width: size, height: size }}><I size={size * .52} color="#fff" /></span>; };
@@ -62,10 +61,9 @@ export default function Habitos() {
   const [det, setDet] = useState(null); // { id, dia }
   const checkin = useCheckin();
   const eu = perfil.user.id, h0 = hoje(), dias7 = semana(h0), p = placarHoje(t, eu, h0);
-  const outros = perfil.membros.filter(m => m.id !== eu).map(m => [m, habitosDe(t, m.id)]).filter(([, l]) => l.length);
   const aberto = det && t.habitos.find(x => x.id === det.id);
   const usados = new Set(p.lista.map(([h]) => h.nome.toLowerCase())), sug = SUGESTOES.filter(s => !usados.has(s.nome.toLowerCase()));
-  const novo = (s = { tipo: 'fazer', icone: 'outro', dias: 7 }) => setForm({ user_id: eu, ...s });
+  const novo = (s = { tipo: 'fazer', icone: 'outro', dias: 7 }) => setForm({ ...s });
   const salvar = async d => {
     const f = form, dados = doForm(d); setForm(null);
     if (f.id) return editar('habitos', f.id, dados);
@@ -95,10 +93,7 @@ export default function Habitos() {
     </div>)}
 
     <button className="btn leve grande hab-novo" onClick={() => novo()}><Plus size={20} /> Novo hábito</button>
-
-    {outros.map(([m, l]) => <div key={m.id}><h2><Avatar m={m} size={28} /> {m.nome.split(' ')[0]}</h2><div className="card">{l.map(h => { const r = resumoHab(t, h, m.id, h0);
-      return <div key={h.id} className="row"><IconeHab h={h} size={34} /><span className="grow"><b className="t um">{h.nome}</b><small className="mute um">{textoHab(h, r)}</small></span>
-        <span className="hab-mini" aria-hidden="true">{dias7.map(d => <i key={d} className={classe(h, r.m.get(d)).trim()} />)}</span></div>; })}</div></div>)}
+    <p className="mute centro">Só você vê os seus hábitos.</p>
 
     <Sheet aberto={!!aberto && !form} fechar={() => setDet(null)} titulo={aberto?.nome || ''}>
       {aberto && <Detalhe key={aberto.id} h={aberto} diaInicial={det.dia} checkin={checkin} editar={() => setForm(aberto)} />}
@@ -134,7 +129,7 @@ function Detalhe({ h, diaInicial, checkin, editar }) {
         {reduz(h) && q == null && <button className="mini" onClick={() => checkin(h, dia, 0)}>Nenhum</button>}
         {conta(h) ? <Contador h={h} q={q} mudar={x => checkin(h, dia, x)} /> : <Check2 on={cumpriu(h, q)} cor="var(--hab)" label="Check-in do dia" onClick={() => checkin(h, dia, cumpriu(h, q) ? null : 1)} />}</div>
     </div>
-    {h.treino && <p className="mute dica hab-dica">Este hábito usa os treinos da área <a href="#/treino">Treino</a>: marcar aqui aparece lá, e o que você anota lá conta aqui.</p>}
+    {h.treino && <p className="mute dica hab-dica">Este hábito usa os treinos da área <a href="#/treino">Treino</a>: marcar aqui aparece lá, e o que você anota lá conta aqui. A área Treino é vista pela família toda.</p>}
     <button className="btn leve" onClick={editar}>Editar hábito</button>
   </div>;
 }

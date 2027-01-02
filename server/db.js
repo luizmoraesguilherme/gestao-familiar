@@ -44,7 +44,7 @@ export const RECURSOS = {
   fichas:     { nome: 's', user_id: 'i', dias: 's', exercicios: 't' },
   treinos:    { data: 'd', user_id: 'i', tipo: 's', ficha_id: 'i', duracao: 'i', distancia: 'n', nota: 't' },
   treino_metas: { user_id: 'i', por_semana: 'i' },
-  // Hábitos: cada um faz o seu check-in (uma linha por pessoa e dia, com a quantidade; 0 = "hoje não"). Ver client/pages/habito-util.js
+  // Hábitos: pessoais, cada um só vê os seus (o servidor filtra por user_id). Marcas: (uma linha por pessoa e dia, com a quantidade; 0 = "hoje não"). Ver client/pages/habito-util.js
   habitos:    { nome: 's', icone: 's', tipo: 's', dias: 'i', vezes: 'i', limite: 'i', treino: 's', user_id: 'i' },
   habito_marcas: { habito_id: 'i', user_id: 'i', data: 'd', qtd: 'i' },
   // Viagens: rateio dos gastos. cada pessoa é uma chave: "3" (alguém da família) ou "c7" (convidado, em viagem_pessoas).

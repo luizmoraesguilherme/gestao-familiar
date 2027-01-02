@@ -30,10 +30,10 @@ test('diminuir: sem check-in não é zero, e passar do limite zera', () => {
   assert.equal(menos(1), null); assert.equal(menos(0), null); assert.equal(menos(3), 2);
 });
 
-test('dos dois: cada um tem o seu check-in', () => {
-  const h = { id: 1, tipo: 'fazer', dias: 7, user_id: null }, t = com(h, [[0, 1, 2]]);
-  assert.equal(placarHoje(t, 1, H).feitos, 0); assert.equal(placarHoje(t, 2, H).feitos, 1);
-  assert.equal(placarHoje({ ...t, habitos: [{ ...h, user_id: 2 }] }, 1, H).total, 0);
+test('placar do dia conta só o que já tem check-in', () => {
+  const h = { id: 1, tipo: 'fazer', dias: 7, user_id: 1 }, t = com(h, [[0, 1]]);
+  const p = placarHoje({ ...t, habitos: [h, { id: 2, tipo: 'reduzir', user_id: 1 }] }, 1, H);
+  assert.deepEqual([p.feitos, p.total], [1, 2]);
 });
 
 test('ligado ao Treino: o treino anotado vale como check-in', () => {
