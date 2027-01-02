@@ -160,3 +160,27 @@ test('link da viagem: sem login, só aquela viagem, cada celular mexe só no que
   await a(`/viagens/${v.id}`, 'PATCH', { inicio: '2020-01-01' });
   assert.equal((await a(`/viagens/${v.id}/link`, 'POST')).status, 400);
 });
+
+test('check-in de hábito: um por dia, só o próprio, e some junto com o hábito', async () => {
+  const a = cliente(), b = cliente(), c = cliente();
+  const ra = await a('/auth/cadastro', 'POST', { nome: 'Leo', email: 'hab1@t.com', senha: '123456' });
+  await b('/auth/cadastro', 'POST', { nome: 'Bia', email: 'hab2@t.com', senha: '123456', codigo: ra.json.familia.codigo });
+  await c('/auth/cadastro', 'POST', { nome: 'Fora', email: 'hab3@t.com', senha: '123456' });
+  const meu = (await a('/habitos', 'POST', { nome: 'Cigarro', tipo: 'reduzir', limite: 0, user_id: ra.json.user.id })).json;
+  const nosso = (await a('/habitos', 'POST', { nome: 'Ler', tipo: 'fazer', user_id: null })).json;
+  assert.equal(meu.limite, 0);
+  const url = `/habitos/${meu.id}/marca`, data = '2027-01-02', lista = async () => (await a('/tudo')).json.habito_marcas;
+  for (const qtd of [1, 2, 3]) assert.equal((await a(url, 'POST', { data, qtd })).status, 200);
+  assert.deepEqual((await lista()).map(x => [x.qtd, x.data, x.user_id]), [[3, data, ra.json.user.id]]);
+  assert.equal((await b(url, 'POST', { data, qtd: 1 })).status, 404);
+  assert.equal((await c(`/habitos/${nosso.id}/marca`, 'POST', { data, qtd: 1 })).status, 404);
+  assert.equal((await b(`/habitos/${nosso.id}/marca`, 'POST', { data, qtd: 1 })).status, 200);
+  assert.equal((await a(url, 'POST', { data: 'x', qtd: 1 })).status, 400);
+  assert.equal((await lista()).length, 2);
+  await a(url, 'POST', { data, qtd: 0 });
+  assert.equal((await lista()).find(x => x.habito_id === meu.id).qtd, 0);
+  await a(url, 'POST', { data, qtd: null });
+  assert.equal((await lista()).length, 1);
+  await a(`/habitos/${nosso.id}`, 'DELETE');
+  assert.equal((await lista()).length, 0);
+});

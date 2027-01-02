@@ -138,6 +138,20 @@ app.get('/api/tudo', async (req, res) => {
   res.json(out);
 });
 
+// Check-in de um hábito: grava a quantidade do dia de quem está logado (null tira o check-in)
+app.post('/api/habitos/:id/marca', async (req, res) => {
+  const { data, qtd } = limpar('habito_marcas', { data: req.body.data, qtd: req.body.qtd });
+  if (!data || (qtd != null && qtd < 0)) return res.status(400).json({ erro: 'Dia ou quantidade inválida.' });
+  const h = await db('habitos').where({ id: req.params.id, household_id: req.hh }).first();
+  if (!h || (h.user_id != null && h.user_id !== req.uid)) return res.status(404).json({ erro: 'Hábito não encontrado.' });
+  const chave = { household_id: req.hh, habito_id: h.id, user_id: req.uid, data };
+  await db.transaction(async trx => {
+    await trx('habito_marcas').where(chave).del();
+    if (qtd != null) await trx('habito_marcas').insert({ ...chave, qtd, created_by: req.uid });
+  });
+  res.json({ ok: true });
+});
+
 const recurso = (req, res, next) => RECURSOS[req.params.r] ? next() : res.status(404).json({ erro: 'Área desconhecida.' });
 
 app.post('/api/:r', recurso, async (req, res) => {
@@ -154,6 +168,7 @@ app.patch('/api/:r/:id', recurso, async (req, res) => {
 });
 app.delete('/api/:r/:id', recurso, async (req, res) => {
   await db(req.params.r).where({ id: req.params.id, household_id: req.hh }).del();
+  if (req.params.r === 'habitos') await db('habito_marcas').where({ habito_id: req.params.id, household_id: req.hh }).del();
   res.json({ ok: true });
 });
 

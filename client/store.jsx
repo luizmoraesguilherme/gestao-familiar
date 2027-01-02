@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, useCallback } f
 
 export const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
-const VAZIO = { contas: [], lancamentos: [], orcamentos: [], metas: [], eventos: [], lembretes: [], compras: [], despensa: [], lugares: [], tarefas: [], pendencias: [], etapas: [], veiculos: [], manutencoes: [], abastecimentos: [], receitas: [], refeicoes: [], fichas: [], treinos: [], treino_metas: [], viagens: [], viagem_gastos: [], viagem_pessoas: [] };
+const VAZIO = { contas: [], lancamentos: [], orcamentos: [], metas: [], eventos: [], lembretes: [], compras: [], despensa: [], lugares: [], tarefas: [], pendencias: [], etapas: [], veiculos: [], manutencoes: [], abastecimentos: [], receitas: [], refeicoes: [], fichas: [], treinos: [], treino_metas: [], habitos: [], habito_marcas: [], viagens: [], viagem_gastos: [], viagem_pessoas: [] };
 
 export async function api(url, opts = {}) {
   const r = await fetch('/api' + url, { credentials: 'same-origin', headers: { 'content-type': 'application/json' }, ...opts, body: opts.body ? JSON.stringify(opts.body) : undefined });
@@ -16,9 +16,10 @@ export function Provider({ children }) {
   const [t, setT] = useState(VAZIO);
   const [toast, setToast] = useState(null);
   const tt = useRef();
+  const fila = useRef(Promise.resolve()), mexeu = useRef(0), enviando = useRef(0);
 
   const avisar = useCallback((msg, desfazer) => { setToast({ msg, desfazer }); clearTimeout(tt.current); tt.current = setTimeout(() => setToast(null), 4500); }, []);
-  const carregar = useCallback(async () => { try { setT({ ...VAZIO, ...(await api('/tudo')) }); } catch (e) { if (e.status === 401) setPerfil(null); } }, []);
+  const carregar = useCallback(async () => { const n = mexeu.current; try { const d = await api('/tudo'); if (enviando.current || n !== mexeu.current) return; setT({ ...VAZIO, ...d }); } catch (e) { if (e.status === 401) setPerfil(null); } }, []);
 
   useEffect(() => { api('/eu').then(p => { setPerfil(p); carregar(); }).catch(() => setPerfil(null)); }, [carregar]);
   useEffect(() => {
@@ -47,9 +48,19 @@ export function Provider({ children }) {
     catch (e) { setT(s => ({ ...s, [r]: [...s[r], item] })); avisar(e.message); }
   }, [avisar, criar]);
 
+  // Check-in de hábito: muda na tela na hora e envia em ordem, para toques rápidos no + não se perderem
+  const marcarHabito = useCallback((habito_id, user_id, data, qtd) => {
+    mexeu.current++; enviando.current++;
+    setT(s => ({ ...s, habito_marcas: [...s.habito_marcas.filter(x => !(x.habito_id === habito_id && x.user_id === user_id && x.data === data)),
+      ...(qtd == null ? [] : [{ id: 'm' + Math.random(), habito_id, user_id, data, qtd }])] }));
+    fila.current = fila.current.then(() => api(`/habitos/${habito_id}/marca`, { method: 'POST', body: { data, qtd } })).then(() => { enviando.current--; },
+      e => { enviando.current--; avisar(e.message); return carregar(); });
+    return fila.current;
+  }, [avisar, carregar]);
+
   const sair = async () => { await api('/auth/sair', { method: 'POST' }).catch(() => {}); setPerfil(null); setT(VAZIO); };
   const entrou = p => { setPerfil(p); carregar(); };
   const membro = id => perfil?.membros.find(m => m.id === Number(id));
 
-  return <Ctx.Provider value={{ perfil, setPerfil, t, criar, editar, remover, avisar, toast, setToast, sair, entrou, membro, carregar }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ perfil, setPerfil, t, criar, editar, remover, marcarHabito, avisar, toast, setToast, sair, entrou, membro, carregar }}>{children}</Ctx.Provider>;
 }

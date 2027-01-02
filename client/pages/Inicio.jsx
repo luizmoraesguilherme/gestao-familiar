@@ -10,6 +10,7 @@ import { F_EV, F_REC, viagemDoEvento } from './Agenda.jsx';
 import { useRateio } from './Viagens.jsx';
 import { lado, viagemDestaque } from './viagem-util.js';
 import { AddCompra, Acabou } from './Compras.jsx';
+import { CheckinInicio } from './Habitos.jsx';
 import { resumoCardapio } from './Cardapio.jsx';
 import { nomeTipo } from './cozinha.js';
 import { resumoTreino, nomeTreino, quandoFoi } from './treino-util.js';
@@ -85,6 +86,8 @@ export default function Inicio() {
       <span className="grow"><b>Fisio da Gabi{fis?.pedidos > 0 && <span className="badge">{fis.pedidos} pedido{fis.pedidos > 1 ? 's' : ''} novo{fis.pedidos > 1 ? 's' : ''}</span>}</b>
         <small>{!fis ? 'Agenda e clientes' : fis.hoje ? `${fis.hoje} atendimento${fis.hoje > 1 ? 's' : ''} hoje${fis.prox ? ` · próximo às ${fis.prox.slot.slice(11)} com ${primeiro(fis.prox.name)}` : ''}` : 'Nenhum atendimento hoje'}</small></span>
       <ChevronRight size={20} style={{ flex: 'none' }} /></a>}
+
+    <CheckinInicio />
 
     <h2>Próximos 7 dias</h2>
     <div className="card">{linha.length ? linha.map((x, i) => <div key={i} className="row">

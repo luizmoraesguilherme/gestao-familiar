@@ -344,3 +344,28 @@ button.kpi{cursor:pointer}.kpi.on{background:color-mix(in srgb,var(--k) 11%,var(
 .via-share p{margin:0 0 12px}.via-url{display:block;background:var(--campo);border-radius:12px;padding:10px 12px;font-size:13px;overflow-wrap:anywhere;margin-bottom:12px;user-select:all;-webkit-user-select:all}
 .via-fechar{margin:22px 0 64px}.via-fechar p{margin:8px 0 0}.via-fechar .btn.leve{background:var(--card);box-shadow:var(--sombra)}
 .via-casal{display:flex;align-items:center;gap:10px}.via-pessoa{flex-wrap:wrap}.via-pessoa .pills{width:100%;padding-left:44px}
+/* Hábitos: check-in do dia */
+:root{--hab:#2b8a3e}
+.hab-novo{background:var(--card);box-shadow:var(--sombra)}
+.hab-ico{border-radius:14px;display:grid;place-items:center;flex:none}
+.hab{display:flex;flex-direction:column;gap:12px}.hab-top{display:flex;align-items:center;gap:10px}
+.hab-nome{flex:1;display:flex;align-items:center;gap:12px;border:0;background:none;padding:0;text-align:left;min-height:48px}
+.hab-nome .grow,.hab-dia .grow{display:flex;flex-direction:column}
+.hab-ok{width:52px;height:52px;border-radius:18px;border:2.5px solid light-dark(#cfc7bb,#4a4f5c);background:none;color:light-dark(#cfc7bb,#4a4f5c);display:grid;place-items:center;flex:none;padding:0;transition:transform .12s}
+.hab-ok.on{background:var(--hab);border-color:var(--hab);color:#fff}.hab-ok:active,.hab-b:active,.hab-hb:active{transform:scale(.92)}
+.hab-cont{display:flex;align-items:center;gap:4px;flex:none}.hab-cont b{min-width:34px;text-align:center;font-family:Fredoka,sans-serif;font-weight:600;font-size:22px;font-variant-numeric:tabular-nums}.hab-cont b small{color:var(--mute)}
+.hab-b{width:44px;height:44px;border-radius:15px;border:0;background:var(--campo);display:grid;place-items:center;padding:0;flex:none}.hab-b:disabled{opacity:.4}.hab-b.mais{background:var(--hab);color:#fff}
+.hab-dias{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}
+.hab-d{border:0;background:none;padding:2px 0;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--mute)}.hab-d small{font-size:12px;font-weight:800}
+.hab-d i{width:34px;height:34px;border-radius:50%;background:var(--campo);display:grid;place-items:center;font-style:normal;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
+.hab-d.on i{background:var(--hab);color:#fff}.hab-d.mal i{background:var(--erro);color:#fff}.hab-d.meio i{background:color-mix(in srgb,var(--hab) 24%,var(--card));color:var(--ink)}
+.hab-d.hj i{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--hab)}.hab-d.sel i{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--ink)}.hab-d:disabled{opacity:.4;cursor:default}
+.hab-pe{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:14px;font-weight:800}.hab-pe svg{color:#e8590c}.hab-pe .mini svg{color:var(--hab)}
+.hab-mini{display:flex;gap:4px;flex:none}.hab-mini i{width:11px;height:11px;border-radius:50%;background:var(--linha)}.hab-mini .on{background:var(--hab)}.hab-mini .mal{background:var(--erro)}.hab-mini .meio{background:color-mix(in srgb,var(--hab) 40%,var(--card))}
+.hab-cal{margin:0}.hab-dia{display:flex;align-items:center;gap:8px;border-top:1px solid var(--linha);margin-top:10px;padding-top:12px;min-height:58px}.hab-dia .t{display:block}.hab-dia .t::first-letter{text-transform:uppercase}
+.hab-dica{margin:0 4px}.hab-sug{justify-content:center;margin:4px 0 8px}
+.hab-home{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:14px 12px 12px}.hab-home::-webkit-scrollbar{display:none}
+.hab-hb{border:0;background:none;padding:0;width:76px;flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}.hab-hb small{font-weight:800;max-width:100%}
+.hab-hi{position:relative}.hab-hi .hab-ico{border-radius:18px;opacity:.55}.hab-hi.on .hab-ico{opacity:1}
+.hab-hi>i{position:absolute;right:-7px;bottom:-5px;min-width:24px;height:24px;padding:0 5px;border-radius:999px;border:2.5px solid var(--card);background:light-dark(#d9d2c7,#4a4f5c);color:var(--ink);display:grid;place-items:center;font-style:normal;font-weight:800;font-size:12px}
+.hab-hi>i.on{background:var(--hab);color:#fff}.hab-hi>i.mal{background:var(--erro);color:#fff}

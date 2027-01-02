@@ -1,8 +1,9 @@
-import { Target, Wrench, MapPin, UserRound, ChevronRight, Car, HeartPulse, Dumbbell, CookingPot, Luggage } from 'lucide-react';
+import { Target, Wrench, MapPin, UserRound, ChevronRight, Car, HeartPulse, Dumbbell, CookingPot, Luggage, CalendarCheck2 } from 'lucide-react';
 import { useApp } from '../store.jsx';
 import { Avatar } from '../ui.jsx';
 import { manutStatus, progressoObj, quando } from '../util.js';
 import { resumoTreino } from './treino-util.js';
+import { placarHoje } from './habito-util.js';
 import { resumoCardapio } from './Cardapio.jsx';
 import { rateioDa } from './viagem-util.js';
 
@@ -15,9 +16,11 @@ export default function Mais() {
   const { prox } = resumoCardapio(t);
   const semAcerto = t.viagens.filter(v => v.fechada_em && rateioDa(t, v, perfil.membros).acertos.length).length;
   const abertas = t.viagens.filter(v => !v.fechada_em).length;
+  const hab = placarHoje(t, perfil.user.id);
   const itens = [
     ['#/objetivos', Target, 'var(--obj)', 'Objetivos', obj.length ? `${obj.length} em andamento · ${media}% no geral` : 'Planejem o próximo sonho'],
     ['#/viagens', Luggage, 'var(--via)', 'Viagens', !t.viagens.length ? 'Dividam os gastos de cada viagem' : semAcerto ? `${semAcerto} com acerto a fazer` : abertas ? `${abertas} com a conta aberta` : `${t.viagens.length} viage${t.viagens.length > 1 ? 'ns' : 'm'} · tudo acertado`],
+    ['#/habitos', CalendarCheck2, 'var(--hab)', 'Hábitos', hab.total ? `Check-in de hoje: ${hab.feitos} de ${hab.total}` : 'Academia, água, cigarro: marque todo dia'],
     ['#/treino', Dumbbell, 'var(--tre)', 'Treino', tr.some(([, r]) => r.usa) ? tr.map(([m, r]) => `${m.id === perfil.user.id ? 'Você' : m.nome.split(' ')[0]}: ${r.feitos} de ${r.meta}`).join(' · ') + ' na semana' : 'Fichas da academia e meta da semana'],
     ['#/tarefas', Wrench, 'var(--tar)', 'Casa', pend.length ? `${pend.length} pendência${pend.length > 1 ? 's' : ''} · rotina da casa` : 'Pendências e rotina da casa'],
     ['#/compras/cardapio', CookingPot, 'var(--com)', 'Cardápio da semana', prox ? `Próximo: ${prox.titulo} (${quando(prox.data)})` : 'Planejem as refeições e a lista se enche sozinha'],
